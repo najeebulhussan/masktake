@@ -1,0 +1,5 @@
+node_modules/
+browser-test.html
+.DS_Store
+Thumbs.db
+*.log

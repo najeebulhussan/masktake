@@ -1,0 +1,983 @@
+const $ = (id) => document.getElementById(id);
+const icons = {
+  lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
+  folder: 'M3 19V5a1 1 0 0 1 1-1h5l3 3h7a2 2 0 0 1 2 2v1M3 19l3-8h16l-3 9H4z',
+  record: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  film: 'M3 3h18v18H3z M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4M3 12h18',
+  undo: 'M9 5 3 11l6 6M4 11h10q7 0 7 8',
+  redo: 'M15 5l6 6-6 6M20 11H10Q3 11 3 19',
+  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  back: 'M6 5v14M18 5 9 12l9 7z',
+  next: 'M18 5v14M6 5l9 7-9 7z',
+  play: 'M7 4v16l12-8z',
+  pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
+  trim: 'M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 8l12 12M8 16 20 4',
+  mute: 'M3 9h4l5-5v16l-5-5H3zM16 9l6 6M22 9l-6 6',
+  plus: 'M12 5v14M5 12h14',
+  github:
+    'M9 21v-3c-4 1-4-2-6-3M15 21v-3.5q0-1.5-1-2c4-.5 7-2 7-6.5a5 5 0 0 0-1.7-4 5 5 0 0 0-.2-3s-1.5-.4-4 1.2q-3-.9-6.2 0C6.4 1.6 5 2 5 2a5 5 0 0 0-.2 3A5 5 0 0 0 3 9q0 5.8 7 6.5-1 .5-1 2',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  refresh: 'M3 4v6h6M3 10a9 9 0 1 1 1 7',
+  delete: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  edit: 'M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4',
+};
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  for (const [k, v] of Object.entries({
+    viewBox: '0 0 24 24',
+    width: 18,
+    height: 18,
+    stroke: 'currentColor',
+    'stroke-width': 1.8,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    fill: ['play', 'pause'].includes(name) ? 'currentColor' : 'none',
+    'aria-hidden': true,
+  }))
+    svg.setAttribute(k, v);
+  svg.dataset.name = name;
+  path.setAttribute('d', icons[name]);
+  svg.append(path);
+  return svg;
+}
+document.querySelectorAll('[data-icon]').forEach((i) => i.replaceWith(icon(i.dataset.icon)));
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const view = $('view'),
+  ctx = view.getContext('2d', { alpha: false });
+const strip = $('strip'),
+  thumb = strip.getContext('2d');
+const progress = document.querySelector('progress');
+const hasVideo = typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+const buttons = (id) => Array.from($(id).querySelectorAll('button'));
+for (const item of $('rate').options) {
+  item.value = item.textContent;
+  item.textContent += ' fps';
+}
+let src,
+  masks = [],
+  selected = -1,
+  style = 'stripe',
+  history = [],
+  future = [],
+  drag;
+let time = 0,
+  from = 0,
+  to = 0,
+  playing = false,
+  raf,
+  format = 'gif',
+  toastTimer;
+let live = null,
+  busy = false,
+  job = null,
+  outputURL,
+  thumbnails = [],
+  serial = 0;
+const pct = (v) => 100 * v + '%';
+const clock = (s) =>
+  Math.floor(Math.round(s * 10) / 600) +
+  ':' +
+  ((Math.round(s * 10) % 600) / 10).toFixed(1).padStart(4, '0');
+function toast(msg) {
+  clearTimeout(toastTimer);
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 5500);
+}
+function render() {
+  if (src.demo) sample(ctx, time);
+  else if (src.el) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, view.width, view.height);
+    ctx.drawImage(src.el, 0, 0, view.width, view.height);
+  }
+  cover(ctx, masks);
+  outline();
+}
+function outline() {
+  const m = masks[selected],
+    s = $('selection');
+  s.hidden = !m || playing || !!live?.movie;
+  if (m)
+    Object.assign(s.style, { left: pct(m.x), top: pct(m.y), width: pct(m.w), height: pct(m.h) });
+}
+function updateClock() {
+  $('now').textContent = clock(time);
+  $('end').textContent = clock(src.duration);
+  $('duration').textContent = (to - from).toFixed(1) + ' s';
+  $('scrub').value = time;
+  $('needle').style.left = pct(time / src.duration);
+  $('left').style.left = $('range').style.left = pct(from / src.duration);
+  $('range').style.width = pct((to - from) / src.duration);
+  $('right').style.left = pct(to / src.duration);
+  $('resetTrim').title = 'Reset trim (' + clock(from) + ' – ' + clock(to) + ')';
+}
+function filmstrip() {
+  if (!src.duration || !strip.clientWidth) return;
+  const total = strip.clientWidth < 540 ? 6 : 12,
+    w = strip.width / total,
+    h = strip.height,
+    ratio = Math.min(w / view.width, h / view.height);
+  thumb.fillStyle = '#2a2737';
+  thumb.fillRect(0, 0, strip.width, h);
+  for (let i = 0; i < total; i++) {
+    thumb.save();
+    thumb.translate(i * w, 0);
+    const tw = view.width * ratio,
+      th = view.height * ratio;
+    const slot = (i * 12) / total;
+    let tile = thumbnails[slot];
+    if (!tile && src.demo) {
+      tile = thumbnails[slot] = canvas(224, 126);
+      sample(tile.getContext('2d'), (i / total) * src.duration);
+    }
+    const box = canvas(Math.round(tw * 2), Math.round(th * 2)),
+      c = box.getContext('2d');
+    if (tile || src.el) {
+      c.drawImage(tile || src.el, 0, 0, box.width, box.height);
+      cover(c, masks);
+      const cellWidth = strip.clientWidth / total;
+      const targetHeight = Math.min(h, (h * cellWidth * view.height) / (47 * view.width));
+      const targetWidth = Math.min(w, (w * 47 * view.width) / (cellWidth * view.height));
+      thumb.drawImage(
+        box,
+        (w - targetWidth) / 2,
+        (h - targetHeight) / 2,
+        targetWidth,
+        targetHeight,
+      );
+    }
+    thumb.fillStyle = '#ffffff45';
+    thumb.fillRect(w - 1, 0, 1, h);
+    thumb.restore();
+  }
+  thumb.fillStyle = 'rgba(20,20,28,.72)';
+  thumb.fillRect(0, 0, (strip.width * from) / src.duration, h);
+  thumb.fillRect((strip.width * to) / src.duration, 0, strip.width, h);
+}
+function pause() {
+  playing = false;
+  cancelAnimationFrame(raf);
+  src?.video?.pause();
+  $('play').replaceChildren(icon('play'));
+  $('play').ariaLabel = 'Play';
+  outline();
+}
+function seek(t) {
+  time = clamp(t, from, to);
+  if (src.video) src.video.currentTime = time;
+  else render();
+  updateClock();
+}
+function play() {
+  if (playing) {
+    pause();
+    return;
+  }
+  if (!src.duration || busy) return;
+  if (time >= to - 0.015) seek(from);
+  playing = true;
+  outline();
+  $('play').replaceChildren(icon('pause'));
+  $('play').ariaLabel = 'Pause';
+  const begin = performance.now() - time * 1000;
+  if (src.video)
+    src.video.play().catch(() => {
+      pause();
+      toast('Playback interrupted. Try again.');
+    });
+  function tick() {
+    if (!playing) return;
+    time = Math.min(to, src.video ? src.video.currentTime : (performance.now() - begin) / 1e3);
+    if (time >= to - 0.001 || src.video?.ended) {
+      pause();
+      seek(to);
+      return;
+    }
+    render();
+    updateClock();
+    raf = requestAnimationFrame(tick);
+  }
+  raf = requestAnimationFrame(tick);
+}
+$('play').onclick = play;
+$('back').onclick = () => {
+  pause();
+  seek(from);
+};
+$('next').onclick = () => {
+  pause();
+  seek(to);
+};
+$('scrub').oninput = (e) => {
+  pause();
+  seek(+e.target.value);
+};
+function trim(side, n) {
+  pause();
+  const gap = Math.min(src.duration, 0.1);
+  if (side === 'left') from = clamp(n, 0, to - gap);
+  else to = clamp(n, from + gap, src.duration);
+  seek(side === 'left' ? from : to);
+  filmstrip();
+}
+for (const id of ['left', 'right']) {
+  const handle = $(id);
+  handle.onpointerdown = (e) => {
+    handle.setPointerCapture(e.pointerId);
+  };
+  handle.onpointermove = (e) => {
+    if (!handle.hasPointerCapture(e.pointerId)) return;
+    const r = $('timeline').getBoundingClientRect();
+    trim(id, ((e.clientX - r.left) / r.width) * src.duration);
+  };
+  handle.onkeydown = (e) => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    trim(id, (id === 'left' ? from : to) + (e.key === 'ArrowLeft' ? -0.1 : 0.1));
+  };
+}
+$('resetTrim').onclick = () => {
+  from = 0;
+  to = src.duration;
+  updateClock();
+  filmstrip();
+};
+function snapshot() {
+  return { masks: structuredClone(masks), selected, style };
+}
+function remember(before = snapshot()) {
+  history.push(before);
+  if (history.length > 80) history.shift();
+  future = [];
+  syncHistory();
+}
+function syncHistory() {
+  $('undo').disabled = !history.length || !!live?.movie;
+  $('redo').disabled = !future.length || !!live?.movie;
+}
+function restore(stack, other) {
+  if (!stack.length || drag || live?.movie) return;
+  other.push(snapshot());
+  ({ masks, selected, style } = stack.pop());
+  refresh();
+}
+$('undo').onclick = () => restore(history, future);
+$('redo').onclick = () => restore(future, history);
+function pick(i) {
+  selected = i;
+  if (masks[i]) style = masks[i].style;
+  outline();
+  [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
+  buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
+}
+function remove(i) {
+  if (!masks[i] || live?.movie) return;
+  remember();
+  masks.splice(i, 1);
+  selected = Math.min(i, masks.length - 1);
+  refresh();
+}
+function rename(i) {
+  const name = prompt('Mask name', masks[i].name)?.trim().slice(0, 40);
+  if (name) {
+    remember();
+    masks[i].name = name;
+    refresh();
+  }
+}
+function refresh() {
+  syncHistory();
+  $('count').textContent = masks.length;
+  $('layers').replaceChildren();
+  masks.forEach((m, i) => {
+    const row = document.createElement('div');
+    row.className = 'layer';
+    const label = document.createElement('span');
+    label.textContent = m.name;
+    const tile = document.createElement('i');
+    tile.className = 'tile ' + m.style;
+    const select = document.createElement('button');
+    select.className = 'plain';
+    select.append(tile, label);
+    select.onclick = () => {
+      pause();
+      pick(i);
+    };
+    select.ondblclick = () => rename(i);
+    row.append(select);
+    for (const action of ['edit', 'delete']) {
+      const b = document.createElement('button');
+      b.className = 'plain square';
+      b.title = (action === 'edit' ? 'Rename ' : 'Delete ') + m.name;
+      b.ariaLabel = b.title;
+      b.append(icon(action));
+      b.onclick = () => (action === 'edit' ? rename(i) : remove(i));
+      row.append(b);
+    }
+    $('layers').append(row);
+  });
+  pick(selected);
+  render();
+  filmstrip();
+}
+for (const b of buttons('styles'))
+  b.onclick = () => {
+    const s = b.dataset.value;
+    if (masks[selected]) {
+      remember();
+      masks[selected].style = s;
+    }
+    style = s;
+    refresh();
+  };
+function newMask(box) {
+  masks.push({ ...box, style, name: 'Mask ' + ++serial });
+  selected = masks.length - 1;
+}
+$('add').onclick = () => {
+  pause();
+  remember();
+  newMask({ x: 0.34, y: 0.45, w: 0.32, h: 0.1 });
+  refresh();
+  view.focus();
+  $('layers').scrollTop = $('layers').scrollHeight;
+};
+function point(e) {
+  const r = view.getBoundingClientRect();
+  return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
+}
+function hit(p) {
+  const m = masks[selected],
+    r = view.getBoundingClientRect();
+  if (m)
+    for (const u of [0, 1])
+      for (const v of [0, 1]) {
+        if (
+          Math.abs(p.x - m.x - u * m.w) * r.width < 10 &&
+          Math.abs(p.y - m.y - v * m.h) * r.height < 10
+        )
+          return {
+            i: selected,
+            anchor: { x: m.x + (1 - u) * m.w, y: m.y + (1 - v) * m.h },
+            cursor: u === v ? 'nwse-resize' : 'nesw-resize',
+          };
+      }
+  const i = masks.findLastIndex(
+    (m) => p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h,
+  );
+  return { i, cursor: i < 0 ? 'crosshair' : 'move' };
+}
+view.onpointerdown = (e) => {
+  if (drag || live?.movie || e.button !== 0 || busy) return;
+  pause();
+  view.setPointerCapture(e.pointerId);
+  const p = point(e),
+    { i, anchor } = hit(p);
+  drag = { id: e.pointerId, p, i, anchor, before: snapshot() };
+  pick(i);
+};
+view.onpointermove = (e) => {
+  if (live?.movie) return;
+  const p = point(e);
+  if (!drag) {
+    view.style.cursor = hit(p).cursor;
+    return;
+  }
+  if (e.pointerId !== drag.id) return;
+  const { i, anchor, before } = drag;
+  if (i < 0 || anchor) {
+    const box = rect(anchor || drag.p, p);
+    if (box.w < 0.004 || box.h < 0.004) return;
+    if (selected < 0) newMask(box);
+    else Object.assign(masks[selected], box);
+  } else masks[i] = move(before.masks[i], p.x - drag.p.x, p.y - drag.p.y);
+  drag.changed = true;
+  render();
+};
+view.onlostpointercapture = () => {
+  if (!drag) return;
+  if (drag.changed) remember(drag.before);
+  drag = null;
+  refresh();
+};
+view.onpointercancel = () => {
+  if (drag) {
+    ({ masks, selected, style } = drag.before);
+    drag = null;
+    refresh();
+  }
+};
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]') || busy || live?.movie || drag) return;
+  if (e.key === 'Escape') document.body.classList.remove('wide');
+  if (e.target.matches('input,select')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    $(e.shiftKey ? 'redo' : 'undo').click();
+    return;
+  }
+  if (e.code === 'Space' && !e.target.matches('button')) {
+    e.preventDefault();
+    play();
+  }
+  if (!masks[selected]) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault();
+    remove(selected);
+  }
+  if (e.key.startsWith('Arrow') && !e.target.matches('#left,#right')) {
+    e.preventDefault();
+    remember();
+    const m = masks[selected];
+    const x = (((e.key === 'ArrowRight') - (e.key === 'ArrowLeft')) * 3) / view.width;
+    const y = (((e.key === 'ArrowDown') - (e.key === 'ArrowUp')) * 3) / view.height;
+    if (e.shiftKey) {
+      m.w = clamp(m.w + x, 0.004, 1 - m.x);
+      m.h = clamp(m.h + y, 0.004, 1 - m.y);
+    } else masks[selected] = move(m, x, y);
+    refresh();
+  }
+});
+$('help').onclick = () => {
+  pause();
+  $('guide').showModal();
+};
+$('expand').onclick = () => document.body.classList.toggle('wide');
+function ready(el, event, run) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(false), 12000);
+    const ok = () => finish(true),
+      bad = () => finish(false);
+    function finish(worked) {
+      clearTimeout(timer);
+      el.removeEventListener(event, ok);
+      el.removeEventListener('error', bad);
+      if (worked) resolve();
+      else reject(new Error('Cannot decode this clip. Try a seekable WebM or MP4.'));
+    }
+    el.addEventListener(event, ok);
+    el.addEventListener('error', bad);
+    try {
+      run();
+    } catch {
+      bad();
+    }
+  });
+}
+async function frameAt(v, t) {
+  if (!v.seeking && Math.abs(v.currentTime - t) < 0.0001 && v.readyState >= 2) return;
+  await ready(v, 'seeked', () => (v.currentTime = t));
+}
+function player() {
+  return Object.assign(document.createElement('video'), {
+    muted: true,
+    playsInline: true,
+    preload: 'auto',
+  });
+}
+async function loadThumbs(source) {
+  const v = (source.copy = player());
+  try {
+    await ready(v, 'loadeddata', () => (v.src = source.url));
+    for (let i = 0; i < 12; i++) {
+      if (src !== source) return;
+      await frameAt(v, (i / 12) * source.duration);
+      if (src !== source) return;
+      const tile = canvas(...fit(source.w, source.h, 224));
+      tile.getContext('2d').drawImage(v, 0, 0, tile.width, tile.height);
+      thumbnails[i] = tile;
+    }
+    filmstrip();
+  } catch {
+    /* Keep the first-frame strip when a decoder cannot seek in parallel. */
+  } finally {
+    v.removeAttribute('src');
+    v.load();
+    source.copy = null;
+  }
+}
+function setSource(next) {
+  pause();
+  if (src) {
+    if (src.video) {
+      src.video.onseeked = null;
+      src.video.removeAttribute('src');
+      src.video.load();
+    }
+    if (src.copy) {
+      src.copy.removeAttribute('src');
+      src.copy.load();
+    }
+    if (src.url) URL.revokeObjectURL(src.url);
+  }
+  src = next;
+  thumbnails = [];
+  history = [];
+  future = [];
+  drag = null;
+  from = 0;
+  to = src.duration;
+  time = src.demo ? 2.1 : 0;
+  masks = src.demo ? structuredClone(sampleMasks) : [];
+  serial = masks.length;
+  selected = masks.length ? 0 : -1;
+  style = 'stripe';
+  const [w, h] = fit(src.w, src.h, 1920);
+  view.width = w;
+  view.height = h;
+  $('surface').style.width =
+    'min(100%, ' + (h / w > 0.65 ? Math.round((70 * w) / h) + 'vh' : '100%') + ')';
+  $('name').textContent = src.name;
+  $('size').textContent = src.w + ' × ' + src.h + (src.sealed ? '  ·  Baked-in masks' : '');
+  $('demoTag').hidden = !src.demo;
+  $('transport').hidden = !src.duration;
+  $('scrub').max = src.duration;
+  $('ticks').replaceChildren();
+  for (let i = 0; i <= 6; i++) {
+    const tick = document.createElement('span');
+    tick.textContent = Number(((i * src.duration) / 6).toFixed(1)) + 's';
+    $('ticks').append(tick);
+  }
+  if (src.video) {
+    src.video.onseeked = () => {
+      if (src === next) render();
+    };
+    loadThumbs(src);
+  }
+  if (src.duration) updateClock();
+  syncLive();
+  refresh();
+  selectFormat(src.duration ? (src.sealed && hasVideo ? 'webm' : 'gif') : 'png');
+}
+new ResizeObserver(() => {
+  if (src?.duration) filmstrip();
+}).observe(strip);
+function demo() {
+  setSource({ demo: true, name: 'deploy-preview.webm', w: 1440, h: 810, duration: 6 });
+}
+function replaceOK() {
+  return (
+    !live &&
+    !busy &&
+    !drag &&
+    (src.demo || confirm('Replace this clip? Unsaved edits will be lost.'))
+  );
+}
+$('example').onclick = () => {
+  if (replaceOK()) demo();
+};
+async function ingest(file, sealed = false) {
+  if (!file || (!sealed && !replaceOK())) return;
+  pause();
+  busy = true;
+  const url = URL.createObjectURL(file);
+  try {
+    if (/^image\/(png|webp|jpeg)$/.test(file.type)) {
+      const el = new Image();
+      el.src = url;
+      await el.decode();
+      setSource({
+        el,
+        url,
+        name: file.name || 'screenshot.png',
+        w: el.naturalWidth,
+        h: el.naturalHeight,
+        duration: 0,
+      });
+    } else {
+      const v = player();
+      await ready(v, 'loadeddata', () => (v.src = url));
+      if (v.duration === Infinity) {
+        await ready(v, 'seeked', () => (v.currentTime = 1e9));
+        await frameAt(v, 0);
+      }
+      if (!Number.isFinite(v.duration) || v.duration <= 0 || !v.videoWidth)
+        throw new Error('Choose a video with a known duration, or a PNG, JPG or WebP image.');
+      setSource({
+        video: v,
+        el: v,
+        url,
+        name: file.name || 'recording.webm',
+        w: v.videoWidth,
+        h: v.videoHeight,
+        duration: v.duration,
+        sealed,
+      });
+      if (sealed) toast('Recording ready. Original masks are baked in. Add more or trim the clip.');
+    }
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    toast(e.message);
+  } finally {
+    busy = false;
+  }
+}
+$('open').onclick = () => {
+  if (!busy && !live) {
+    pause();
+    $('file').click();
+  }
+};
+$('file').onchange = (e) => {
+  ingest(e.target.files[0]);
+  e.target.value = '';
+};
+document.ondragover = (e) => e.preventDefault();
+document.ondrop = (e) => {
+  e.preventDefault();
+  if (!document.querySelector('dialog[open]')) ingest(e.dataTransfer.files[0]);
+};
+document.onpaste = (e) => {
+  if (!document.querySelector('dialog[open]')) ingest(e.clipboardData.files[0]);
+};
+
+function syncLive() {
+  const active = !!live,
+    recording = !!live?.movie;
+  for (const id of ['open', 'capture', 'example', 'export']) $(id).disabled = active;
+  $('live').hidden = !active;
+  $('start').textContent = recording ? 'Stop recording' : 'Start recording';
+  $('discard').hidden = recording;
+  $('timer').textContent = 'Live preview';
+  $('hint').textContent = recording
+    ? 'Masks are locked until recording stops.'
+    : active
+      ? 'Cover private areas before starting. Keep the window layout fixed.'
+      : 'Drag on the preview to cover private details.';
+  for (const id of ['add', 'styles', 'layers']) $(id).inert = recording;
+  $('add').disabled = recording;
+  syncHistory();
+  outline();
+}
+function stopTracks(session) {
+  session.stream.getTracks().forEach((t) => {
+    t.onended = null;
+    t.stop();
+  });
+  session.reader?.cancel().catch(() => {});
+}
+async function finishLive(warning = '') {
+  if (!live) return;
+  const session = live;
+  if (drag) view.onpointercancel();
+  live = null;
+  busy = true;
+  stopTracks(session);
+  try {
+    if (!session.movie || !session.wrote) {
+      if (session.raw) demo();
+      if (warning) toast(warning);
+      return;
+    }
+    const duration = Math.min(60, Math.max(0.1, (performance.now() - session.begin) / 1000));
+    const blob = await session.movie.finish(duration);
+    demo();
+    await ingest(blob, true);
+    if (warning) toast(warning);
+  } catch (e) {
+    demo();
+    toast('Recording failed. ' + e.message);
+  } finally {
+    session.movie?.close();
+    busy = false;
+  }
+}
+async function readScreen(session) {
+  try {
+    while (live === session) {
+      const { done, value: frame } = await session.reader.read();
+      if (done || live !== session) {
+        frame?.close();
+        break;
+      }
+      try {
+        if (!session.raw) {
+          const w = frame.displayWidth,
+            h = frame.displayHeight;
+          session.raw = canvas(...fit(w, h, 1920));
+          setSource({ name: 'Screen capture', el: session.raw, w, h, duration: 0 });
+          busy = false;
+        }
+        if (frame.displayWidth !== src.w || frame.displayHeight !== src.h) {
+          finishLive('Capture stopped because the frame dimensions changed. Review the clip.');
+          return;
+        }
+        const raw = session.raw;
+        raw.getContext('2d').drawImage(frame, 0, 0, raw.width, raw.height);
+        render();
+        if (session.movie) {
+          const s = (performance.now() - session.begin) / 1000;
+          if (s >= 60) {
+            finishLive();
+            return;
+          }
+          if (s - session.last >= 1 / 30 && session.movie.encoder.encodeQueueSize < 5) {
+            session.movie.write(view, s);
+            session.last = s;
+          }
+        }
+      } finally {
+        frame.close();
+      }
+    }
+    if (live === session) finishLive();
+  } catch (e) {
+    if (live === session) finishLive('Screen stream ended. ' + e.message);
+  }
+}
+$('capture').onclick = async () => {
+  if (
+    !hasVideo ||
+    !navigator.mediaDevices?.getDisplayMedia ||
+    typeof MediaStreamTrackProcessor === 'undefined'
+  ) {
+    toast(
+      'For screen capture, open the file in desktop Chrome or Edge. You can also import a clip.',
+    );
+    return;
+  }
+  if (!replaceOK()) return;
+  pause();
+  busy = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 24, max: 30 } },
+      audio: false,
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'exclude',
+    });
+    const track = stream.getVideoTracks()[0];
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+    const session = (live = { stream, reader });
+    track.onended = () => {
+      if (live === session) finishLive();
+    };
+    setTimeout(() => {
+      if (live === session && !session.raw) {
+        stopTracks(session);
+        live = null;
+        busy = false;
+        toast('No screen frames received. Select a different window.');
+      }
+    }, 10000);
+    readScreen(session);
+  } catch (e) {
+    stream?.getTracks().forEach((t) => t.stop());
+    busy = false;
+    toast(
+      e.name === 'NotAllowedError'
+        ? 'Screen selection cancelled or blocked.'
+        : 'Cannot capture here. Try desktop Chrome or Edge.',
+    );
+  }
+};
+$('discard').onclick = () => finishLive();
+$('start').onclick = () => {
+  if (!live || drag || busy) return;
+  if (live.movie) {
+    finishLive();
+    return;
+  }
+  if (!masks.length && !confirm('No masks are set. Record the visible window without covers?'))
+    return;
+  try {
+    render();
+    live.movie = new Movie(view.width, view.height, 30);
+    live.begin = performance.now();
+    live.last = 0;
+    live.movie.write(view, 0);
+    live.wrote = true;
+    syncLive();
+  } catch (e) {
+    finishLive('Cannot start recording. ' + e.message);
+  }
+};
+setInterval(() => {
+  if (live?.movie) {
+    const seconds = (performance.now() - live.begin) / 1000;
+    $('timer').textContent = '● ' + clock(seconds) + ' / 1:00';
+    if (seconds >= 60) finishLive();
+    else if (live.movie.failure) finishLive('Video encoding stopped.');
+  }
+}, 150);
+window.addEventListener('pagehide', () => {
+  if (live) stopTracks(live);
+});
+function selectFormat(f) {
+  format = f;
+  buttons('formats').forEach((b) => {
+    b.setAttribute('aria-pressed', b.dataset.value === format);
+    b.disabled =
+      (b.dataset.value !== 'png' && !src.duration) || (b.dataset.value === 'webm' && !hasVideo);
+  });
+  $('rateBox').hidden = f === 'png';
+  $('budgetBox').hidden = f !== 'gif';
+  $('exportText').textContent = 'Export ' + (f === 'webm' ? 'WebM' : f.toUpperCase());
+  $('export').style.marginTop = f === 'gif' ? '0' : '20px';
+  $('outSize').textContent = fit(view.width, view.height, +$('edge').value).join(' × ');
+  $('note').textContent =
+    f === 'png'
+      ? 'Saves the current frame without handles.'
+      : 'Masks stay fixed. Review moving content.';
+}
+buttons('formats').forEach((b) => (b.onclick = () => selectFormat(b.dataset.value)));
+$('edge').onchange = () => selectFormat(format);
+const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
+async function encode(task, edge, rate, limit) {
+  const [w, h] = fit(view.width, view.height, edge);
+  const out = canvas(w, h),
+    p = out.getContext('2d', { alpha: false, willReadFrequently: format === 'gif' });
+  const seconds = to - from;
+  const gif = format === 'gif' ? new GifWriter(w, h) : null;
+  const movie = format === 'webm' ? new Movie(w, h, rate) : null;
+  const frames = format === 'png' ? [{ time: time - from }] : plan(seconds, rate);
+  $('status').textContent =
+    w +
+    ' × ' +
+    h +
+    (format === 'png' ? '' : '  ·  ' + rate + ' fps') +
+    (task.pass > 1 ? '  ·  Fitting under 10 MB' : '');
+  try {
+    for (const [i, frame] of frames.entries()) {
+      if (task.cancelled) throw new Error('Cancelled');
+      if (src.video) await frameAt(src.video, from + frame.time);
+      if (src.video && (src.video.videoWidth !== src.w || src.video.videoHeight !== src.h))
+        throw new Error(
+          'Frame dimensions changed. Split the source clip and check mask positions.',
+        );
+      if (src.demo) sample(ctx, from + frame.time);
+      else {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, view.width, view.height);
+        ctx.drawImage(src.el, 0, 0, view.width, view.height);
+      }
+      // First composite, then scale. Re-cover rounded edges at the output size.
+      cover(ctx, masks);
+      p.drawImage(view, 0, 0, w, h);
+      cover(p, masks);
+      if (gif) {
+        gif.add(p.getImageData(0, 0, w, h).data, frame.delay);
+        if (gif.length + 1 >= limit) return null;
+        if (gif.length > 150000000)
+          throw new Error('Large GIF. Reduce resolution or trim the clip.');
+      } else if (movie) {
+        movie.write(out, frame.time);
+        if (movie.encoder.encodeQueueSize > 8) await movie.encoder.flush();
+      } else
+        return await new Promise((resolve, reject) =>
+          out.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed.')))),
+        );
+      progress.value = (i + 1) / frames.length;
+      if (i % 3 === 0) await breathe();
+    }
+    return gif ? gif.finish() : await movie.finish(seconds);
+  } finally {
+    movie?.close();
+  }
+}
+function clearResult() {
+  const media = $('output').querySelector('video');
+  if (media) {
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+  }
+  $('output').replaceChildren();
+  if (outputURL) URL.revokeObjectURL(outputURL);
+  outputURL = null;
+  $('save').removeAttribute('href');
+}
+function closeDialog() {
+  if (job) {
+    job.cancelled = true;
+    $('status').textContent = 'Cancelling…';
+    return;
+  }
+  clearResult();
+  $('result').close();
+}
+$('close').onclick = closeDialog;
+$('result').oncancel = (e) => {
+  e.preventDefault();
+  closeDialog();
+};
+$('export').onclick = async () => {
+  if (live || busy || drag) return;
+  pause();
+  const limit = format === 'gif' && $('budget').checked ? 10000000 : Infinity;
+  const max = format === 'gif' ? 30 : 120;
+  if (format !== 'png' && to - from > max + 0.0001) {
+    toast('Trim the clip to ' + max + ' seconds or less using the timeline handles.');
+    return;
+  }
+  const task = (job = { cancelled: false, pass: 0 });
+  busy = true;
+  $('resultTitle').textContent = 'Rendering ' + (format === 'webm' ? 'WebM' : format.toUpperCase());
+  $('close').textContent = 'Cancel';
+  $('save').hidden = true;
+  $('review').textContent = '';
+  clearResult();
+  progress.hidden = false;
+  progress.value = 0;
+  $('result').showModal();
+  const sizes = attempts(+$('edge').value, +$('rate').value);
+  try {
+    for (const [edge, rate] of sizes) {
+      task.pass++;
+      const blob = await encode(task, edge, rate, limit);
+      if (task.cancelled) break;
+      if (!blob) continue;
+      outputURL = URL.createObjectURL(blob);
+      const preview = document.createElement(format === 'webm' ? 'video' : 'img');
+      if (format === 'webm') {
+        preview.controls = true;
+        preview.loop = true;
+        preview.muted = true;
+      }
+      preview.alt = 'Export preview';
+      preview.src = outputURL;
+      $('output').append(preview);
+      $('save').href = outputURL;
+      $('save').download = 'masktake.' + format;
+      $('save').hidden = false;
+      $('resultTitle').textContent = 'Review your export';
+      $('status').textContent =
+        fit(view.width, view.height, edge).join(' × ') +
+        '  ·  ' +
+        (format === 'png' ? 'PNG  ·  ' : rate + ' fps  ·  ') +
+        (blob.size / 1e6).toFixed(3) +
+        ' MB' +
+        (task.pass > 1 ? '  ·  Resized to fit' : '');
+      $('review').textContent =
+        'Check the ' +
+        (format === 'png' ? 'image' : 'entire clip') +
+        ' before sharing. ' +
+        (!masks.length && !src.sealed ? 'No masks applied.' : '');
+      break;
+    }
+    if (!outputURL && !task.cancelled)
+      throw new Error('The GIF is still too large. Trim the clip or turn off the size limit.');
+  } catch (e) {
+    $('resultTitle').textContent = 'Export stopped';
+    $('status').textContent = e.message;
+  } finally {
+    if (src.video) {
+      try {
+        await frameAt(src.video, time);
+      } catch {
+        toast('Could not restore playback position.');
+      }
+    }
+    render();
+    progress.hidden = true;
+    $('close').textContent = 'Back to editor';
+    busy = false;
+    job = null;
+    if (task.cancelled) closeDialog();
+  }
+};
+demo();
