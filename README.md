@@ -2,11 +2,21 @@
 
 **Cover private details before you hit Record.** Make a bug report, tutorial or pull request demo in one offline HTML file.
 
-[**Download Masktake.html**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Source ZIP](https://github.com/najeebulhussan/masktake/archive/refs/heads/main.zip) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
+[**Stable download**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Preview editor](Masktake.html) · [Chrome extension](extension/README.md) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
 ![A cursor draws a striped privacy mask across a fictional email in a terminal, then moves to Export GIF](docs/demo.gif)
 
 No account, extension, server or install. The editor opens with a six-second example. Try moving a mask, trimming the timeline and exporting the GIF before you give it screen access.
+
+## Try the 0.2.0 preview
+
+Use **Download raw file** on [the preview editor](Masktake.html) or extract the [preview source ZIP](https://github.com/najeebulhussan/masktake/archive/refs/heads/feature/masktake-0.2.zip) and open `Masktake.html`. The stable release is a separate download.
+
+**Move a mask with the video.** In the editor, select a mask and click **Set keyframe**. Seek to a different time and reposition or resize the mask. Masktake joins those positions with straight-line motion. Add points at turns and stops. Use the previous and next controls to review keyframes or **Make fixed** to keep one position.
+
+**Turn a log into an image.** Select **Text**, paste a short excerpt and verify the replacements. Common emails, IPv4 addresses and long numbers are replaced before drawing. Choose **Create image** and use additional masks for any remaining personal data. This works on pasted text. It does not read text from images or video.
+
+**Cover text as a page scrolls.** The [optional Chrome extension](extension/README.md) highlights matches in the active tab. It runs on request. Underlying page text can still be selected or copied. The extension is an unpacked preview.
 
 ## Make your first clip
 
@@ -19,7 +29,7 @@ No account, extension, server or install. The editor opens with a six-second exa
 Already recorded? Drop a video into the editor. You can also paste a screenshot or import a still PNG, JPEG or WebP. The original file stays unchanged.
 
 > [!IMPORTANT]
-> Masks stay in fixed positions. Scrolling, layout changes, notifications or moving windows can expose content elsewhere. Use test accounts and dummy values where possible. Check the full output before sharing it.
+> Live recording masks stay in fixed positions. Keyframes during editing require manual placement. Scrolling, layout changes, notifications or moving windows can expose content elsewhere. Use test accounts and dummy values where possible. Check the full output before sharing it.
 
 ## Pick an output
 
@@ -58,7 +68,7 @@ npm test
 node tests/make-browser-test.mjs
 ```
 
-Open the generated `browser-test.html` in desktop Chrome or Edge for the synthetic recording tests. The tab title reports PASS or FAIL. The suite supplies a generated canvas stream and requires no real screen access.
+Open the generated `browser-test.html` in desktop Chrome or Edge for the synthetic recording tests. The tab title reports PASS or FAIL. The test page runs the extension’s highlighting code on synthetic text and checks how it handles scrolling and edits. The suite supplies a generated canvas stream and requires no real screen access.
 
 ## Where help would make a difference
 

@@ -9,6 +9,10 @@ Edit the files in `src/`, then run `node build.mjs` and `npm test`. Commit the r
 | File | Responsibility |
 | --- | --- |
 | `src/core.js` | Geometry, rendering covers, timing and size retries |
+| `src/motion.js` | Keyframe interpolation in the source clip’s time coordinates |
+| `src/privacy.js` | Shared, local text patterns |
+| `src/page.js` | Page scanning and highlight lifecycle |
+| `extension/` | Chrome manifest, popup and generated editor and page scripts |
 | `src/gif.js` | Palette, changed regions and GIF89a LZW compression |
 | `src/webm.js` | WebCodecs integration and VP8 container |
 | `src/sample.js` | Synthetic example clip |
@@ -23,3 +27,7 @@ Edit the files in `src/`, then run `node build.mjs` and `npm test`. Commit the r
 4. Keep `npm run check` green. It also checks the tracked build for drift.
 
 Please keep new features usable offline. For a suspected privacy issue, do not post sensitive details in a public issue. Use GitHub private vulnerability reporting if the repository offers it, or request a private contact without including affected material.
+
+## Chrome development
+
+Edit the source files in `src/` or the popup, stylesheet and manifest in `extension/`. The build regenerates `extension/editor.html`, `extension/editor.js` and `extension/page.js`. Keep these files in sync. Reload the unpacked extension after rebuilding. The popup tests use a mock Chrome API. For release testing, use the [manual installation steps](extension/README.md), verify activation on a normal test page and check a restricted page as well.

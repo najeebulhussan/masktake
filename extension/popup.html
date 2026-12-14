@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Masktake</title>
+    <link href="popup.css" rel="stylesheet" />
+  </head>
+  <body>
+    <header><span class="mark" aria-hidden="true"></span>Masktake<small>0.2.0</small></header>
+    <main>
+      <div class="top">
+        <strong>Page masks</strong><output id="state" aria-live="polite">Checking tab…</output>
+      </div>
+      <p id="help">
+        Cover email addresses, IPv4 addresses and long numbers in page text. Matches follow the text
+        as you scroll.
+      </p>
+      <button id="start" disabled>Mask this tab</button>
+      <button id="stop" hidden>Remove page masks</button>
+      <p id="notice" role="status">
+        Visual only. The page still contains the text. Check for missed matches before sharing.
+      </p>
+    </main>
+    <button id="open">Open Masktake editor <span aria-hidden="true">↗</span></button>
+    <script src="popup.js"></script>
+  </body>
+</html>

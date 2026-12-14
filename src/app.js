@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const icons = {
+  text: 'M4 4h16v4M12 4v16M8 20h8M4 8V4',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 15v2',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
   folder: 'M3 19V5a1 1 0 0 1 1-1h5l3 3h7a2 2 0 0 1 2 2v1M3 19l3-8h16l-3 9H4z',
@@ -86,6 +87,9 @@ function toast(msg) {
   $('toast').hidden = false;
   toastTimer = setTimeout(() => ($('toast').hidden = true), 5500);
 }
+function activeMasks(at) {
+  return masks.map((mask) => posed(mask, at));
+}
 function render() {
   if (src.demo) sample(ctx, time);
   else if (src.el) {
@@ -93,17 +97,18 @@ function render() {
     ctx.fillRect(0, 0, view.width, view.height);
     ctx.drawImage(src.el, 0, 0, view.width, view.height);
   }
-  cover(ctx, masks);
+  cover(ctx, activeMasks(time));
   outline();
 }
 function outline() {
-  const m = masks[selected],
+  const m = posed(masks[selected], time),
     s = $('selection');
   s.hidden = !m || playing || !!live?.movie;
   if (m)
     Object.assign(s.style, { left: pct(m.x), top: pct(m.y), width: pct(m.w), height: pct(m.h) });
 }
 function updateClock() {
+  updateKeys();
   $('now').textContent = clock(time);
   $('end').textContent = clock(src.duration);
   $('duration').textContent = (to - from).toFixed(1) + ' s';
@@ -137,7 +142,7 @@ function filmstrip() {
       c = box.getContext('2d');
     if (tile || src.el) {
       c.drawImage(tile || src.el, 0, 0, box.width, box.height);
-      cover(c, masks);
+      cover(c, activeMasks(tile ? (slot / 12) * src.duration : (src.video?.currentTime ?? time)));
       const cellWidth = strip.clientWidth / total;
       const targetHeight = Math.min(h, (h * cellWidth * view.height) / (47 * view.width));
       const targetWidth = Math.min(w, (w * 47 * view.width) / (cellWidth * view.height));
@@ -266,8 +271,70 @@ function restore(stack, other) {
 }
 $('undo').onclick = () => restore(history, future);
 $('redo').onclick = () => restore(future, history);
+const noKeys = Object.freeze([]);
+function updateKeys() {
+  const mask = masks[selected];
+  $('motion').hidden = !src?.duration || !mask;
+  if ($('motion').hidden) {
+    $('dots').replaceChildren();
+    $('dots')._keys = null;
+    return;
+  }
+  const keys = mask.keys || noKeys;
+  const ms = milliseconds(time);
+  $('pin').textContent = keys.some((k) => k.ms === ms) ? 'Remove keyframe' : 'Set keyframe';
+  $('keyTools').hidden = $('keyHint').hidden = !keys.length;
+  $('keyCount').textContent = keys.length + (keys.length === 1 ? ' point' : ' points');
+  const inside = (k) => k.ms >= milliseconds(from) && k.ms <= milliseconds(to);
+  $('prevKey').disabled = !keys.some((k) => inside(k) && k.ms < ms);
+  $('nextKey').disabled = !keys.some((k) => inside(k) && k.ms > ms);
+  if ($('dots')._keys !== keys || $('dots')._duration !== src.duration) {
+    $('dots')._keys = keys;
+    $('dots')._duration = src.duration;
+    $('dots').replaceChildren(
+      ...keys.map((k) => {
+        const dot = document.createElement('i');
+        dot.style.left = pct(k.ms / 1000 / src.duration);
+        return dot;
+      }),
+    );
+  }
+}
+function jumpKey(dir) {
+  const keys = masks[selected]?.keys || [];
+  const target = (dir < 0 ? [...keys].reverse() : keys).find(
+    (k) =>
+      k.ms >= milliseconds(from) &&
+      k.ms <= milliseconds(to) &&
+      (k.ms - milliseconds(time)) * dir > 0,
+  );
+  if (target) {
+    pause();
+    seek(target.ms / 1000);
+  }
+}
+$('prevKey').onclick = () => jumpKey(-1);
+$('nextKey').onclick = () => jumpKey(1);
+$('pin').onclick = () => {
+  const mask = masks[selected];
+  if (!mask || !src.duration || drag || busy) return;
+  pause();
+  remember();
+  masks[selected] = mask.keys?.some((k) => k.ms === milliseconds(time))
+    ? dropKey(mask, time)
+    : putKey(mask, time);
+  refresh();
+};
+$('freeze').onclick = () => {
+  if (!masks[selected]?.keys || drag || busy) return;
+  pause();
+  remember();
+  masks[selected] = fixedAt(masks[selected], time);
+  refresh();
+};
 function pick(i) {
   selected = i;
+  updateKeys();
   if (masks[i]) style = masks[i].style;
   outline();
   [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
@@ -350,7 +417,7 @@ function point(e) {
   return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
 }
 function hit(p) {
-  const m = masks[selected],
+  const m = posed(masks[selected], time),
     r = view.getBoundingClientRect();
   if (m)
     for (const u of [0, 1])
@@ -365,9 +432,10 @@ function hit(p) {
             cursor: u === v ? 'nwse-resize' : 'nesw-resize',
           };
       }
-  const i = masks.findLastIndex(
-    (m) => p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h,
-  );
+  const i = masks.findLastIndex((mask) => {
+    const m = posed(mask, time);
+    return p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h;
+  });
   return { i, cursor: i < 0 ? 'crosshair' : 'move' };
 }
 view.onpointerdown = (e) => {
@@ -392,8 +460,13 @@ view.onpointermove = (e) => {
     const box = rect(anchor || drag.p, p);
     if (box.w < 0.004 || box.h < 0.004) return;
     if (selected < 0) newMask(box);
-    else Object.assign(masks[selected], box);
-  } else masks[i] = move(before.masks[i], p.x - drag.p.x, p.y - drag.p.y);
+    else masks[selected] = reposition(masks[selected], box, time);
+  } else
+    masks[i] = reposition(
+      before.masks[i],
+      move(posed(before.masks[i], time), p.x - drag.p.x, p.y - drag.p.y),
+      time,
+    );
   drag.changed = true;
   render();
 };
@@ -431,13 +504,15 @@ document.addEventListener('keydown', (e) => {
   if (e.key.startsWith('Arrow') && !e.target.matches('#left,#right')) {
     e.preventDefault();
     remember();
-    const m = masks[selected];
+    pause();
+    const m = boundsOf(posed(masks[selected], time));
     const x = (((e.key === 'ArrowRight') - (e.key === 'ArrowLeft')) * 3) / view.width;
     const y = (((e.key === 'ArrowDown') - (e.key === 'ArrowUp')) * 3) / view.height;
     if (e.shiftKey) {
       m.w = clamp(m.w + x, 0.004, 1 - m.x);
       m.h = clamp(m.h + y, 0.004, 1 - m.y);
-    } else masks[selected] = move(m, x, y);
+    }
+    masks[selected] = reposition(masks[selected], e.shiftKey ? m : move(m, x, y), time);
     refresh();
   }
 });
@@ -531,7 +606,11 @@ function setSource(next) {
   $('surface').style.width =
     'min(100%, ' + (h / w > 0.65 ? Math.round((70 * w) / h) + 'vh' : '100%') + ')';
   $('name').textContent = src.name;
-  $('size').textContent = src.w + ' × ' + src.h + (src.sealed ? '  ·  Baked-in masks' : '');
+  $('size').textContent =
+    src.w +
+    ' × ' +
+    src.h +
+    (src.excerpt ? '  ·  Redacted text' : src.sealed ? '  ·  Baked-in masks' : '');
   $('demoTag').hidden = !src.demo;
   $('transport').hidden = !src.duration;
   $('scrub').max = src.duration;
@@ -634,10 +713,72 @@ document.onpaste = (e) => {
   if (!document.querySelector('dialog[open]')) ingest(e.clipboardData.files[0]);
 };
 
+function previewExcerpt() {
+  const raw = $('rawText').value;
+  const tooLong = raw.length > 3500;
+  const clean = tooLong ? { count: 0, text: '' } : cleanExcerpt(raw);
+  $('matches').textContent = tooLong ? 'Limit 3,500 characters' : clean.count + ' replaced';
+  $('cleanText').textContent = clean.text;
+  $('useText').disabled = !clean.text.trim() || tooLong;
+}
+$('log').onclick = () => {
+  if (!replaceOK()) return;
+  pause();
+  previewExcerpt();
+  $('excerpt').showModal();
+  $('rawText').focus();
+};
+$('rawText').oninput = previewExcerpt;
+$('excerpt').onclose = () => {
+  $('rawText').value = '';
+  previewExcerpt();
+};
+$('cancelText').onclick = () => $('excerpt').close();
+$('useText').onclick = () => {
+  const text = $('cleanText').textContent;
+  const sheet = canvas(1500, 100);
+  const pen = sheet.getContext('2d');
+  const font = '28px "DejaVu Sans Mono",Consolas,monospace';
+  pen.font = font;
+  const lines = [];
+  for (const line of text.replace(/\t/g, '    ').split('\n')) {
+    let part = '';
+    for (const ch of line) {
+      if (pen.measureText(part + ch).width > 1360) {
+        lines.push(part);
+        part = '';
+      }
+      part += ch;
+    }
+    lines.push(part);
+  }
+  if (lines.length > 40) {
+    $('matches').textContent = 'Shorten to 40 wrapped lines';
+    return;
+  }
+  sheet.height = 118 + lines.length * 43;
+  pen.fillStyle = '#191923';
+  pen.fillRect(0, 0, sheet.width, sheet.height);
+  pen.font = font;
+  pen.fillStyle = '#f4f5fa';
+  lines.forEach((line, n) => pen.fillText(line, 66, 90 + n * 43));
+  $('excerpt').close();
+  setSource({
+    name: 'excerpt.png',
+    el: sheet,
+    w: sheet.width,
+    h: sheet.height,
+    duration: 0,
+    excerpt: true,
+    sealed: true,
+  });
+  $('edge').value = '1920';
+  selectFormat('png');
+};
 function syncLive() {
   const active = !!live,
     recording = !!live?.movie;
-  for (const id of ['open', 'capture', 'example', 'export']) $(id).disabled = active;
+  for (const id of ['open', 'log', 'capture', 'example', 'export']) $(id).disabled = active;
   $('live').hidden = !active;
   $('start').textContent = recording ? 'Stop recording' : 'Start recording';
   $('discard').hidden = recording;
@@ -822,7 +963,7 @@ function selectFormat(f) {
   $('note').textContent =
     f === 'png'
       ? 'Saves the current frame without handles.'
-      : 'Masks stay fixed. Review moving content.';
+      : 'Review moving details throughout the clip.';
 }
 buttons('formats').forEach((b) => (b.onclick = () => selectFormat(b.dataset.value)));
 $('edge').onchange = () => selectFormat(format);
@@ -856,9 +997,10 @@ async function encode(task, edge, rate, limit) {
         ctx.drawImage(src.el, 0, 0, view.width, view.height);
       }
       // First composite, then scale. Re-cover rounded edges at the output size.
-      cover(ctx, masks);
+      const atFrame = activeMasks(from + frame.time);
+      cover(ctx, atFrame);
       p.drawImage(view, 0, 0, w, h);
-      cover(p, masks);
+      cover(p, atFrame);
       if (gif) {
         gif.add(p.getImageData(0, 0, w, h).data, frame.delay);
         if (gif.length + 1 >= limit) return null;

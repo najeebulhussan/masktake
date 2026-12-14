@@ -1,0 +1,26 @@
+# Masktake for Chrome
+
+This optional Manifest V3 extension opens the offline editor and adds temporary visual covers to the current web page. It is an unpacked preview for testing. No Chrome Web Store submission is required to try it locally.
+
+## Try it
+
+1. Extract the archive. In Chrome, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**.
+2. Select the directory containing `manifest.json`. In a source checkout this is the `extension` directory. Keep the extracted files in place.
+3. On a regular HTTP or HTTPS page with fictional test data, click **Masktake** in the extensions menu and select **Mask this tab**.
+4. Check the result, scroll and verify it again before you capture. Select **Open Masktake editor** to open the recorder. Choose the original tab as your source.
+5. Click **Remove page masks** on the original tab or reload that page to remove its covers. To uninstall, use **Remove** in the extensions manager.
+
+## What it covers
+
+The page script looks for common email addresses, IPv4 addresses and sequences of nine or more digits, including many phone formats. It highlights matching text ranges and rescans when text changes. The popup sees only a count and a partial-scan flag. The count can include hidden page text.
+
+The covers affect appearance only. Selecting, copying, printing, translating or using assistive technology may reveal the underlying text. New text can appear before a scan finishes. Matches can be missed or incorrect. Forms, iframes, shadow DOM, images, video, text split across nodes and privileged pages are outside the supported scope.
+
+The scan stops at bounded work limits on large pages. Check the partial-scan message when opening the popup. Test with synthetic data, add fixed covers in the recorder, and review every export.
+
+## Permissions
+
+- `activeTab` limits access to the tab where you invoke the extension.
+- `scripting` inserts the local highlighting script and stylesheet on request.
+
+There is no persistent host permission, background worker, clipboard reader, analytics or upload code. Opening the editor does not start a recording. The screen picker remains under your control.
