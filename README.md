@@ -2,7 +2,7 @@
 
 **Cover private details before you hit Record.** Make a bug report, tutorial or pull request demo in one offline HTML file.
 
-[**Download Masktake.html**](https://github.com/najeebulhussan/masktake/raw/refs/heads/main/Masktake.html) · [Source ZIP](https://github.com/najeebulhussan/masktake/archive/refs/heads/main.zip) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
+[**Download Masktake.html**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Source ZIP](https://github.com/najeebulhussan/masktake/archive/refs/heads/main.zip) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
 ![A cursor draws a striped privacy mask across a fictional email in a terminal, then moves to Export GIF](docs/demo.gif)
 
