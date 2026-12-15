@@ -647,6 +647,7 @@ function setSource(next) {
   $('compare').hidden = !next.demo;
   clearTimeout(toastTimer);
   $('toast').hidden = true;
+  $('toast').textContent = '';
   src = next;
   thumbnails = [];
   history = [];
@@ -903,6 +904,8 @@ function syncLive() {
   outline();
 }
 function stopTracks(session) {
+  clearTimeout(session.settle);
+  session.pending = null;
   session.stream.getTracks().forEach((t) => {
     t.onended = null;
     t.stop();
@@ -945,11 +948,26 @@ async function readScreen(session) {
       }
       try {
         if (!session.raw) {
+          // Some browsers deliver a frame before the sharing controls resize
+          // the source. Buffer the newest frame until its size has settled.
+          // Once visible, never rescale placed covers onto a changed source.
           const w = frame.displayWidth,
             h = frame.displayHeight;
-          session.raw = canvas(...fit(w, h, 1920));
-          setSource({ name: 'Screen capture', el: session.raw, w, h, duration: 0 });
-          busy = false;
+          if (!session.pending || w !== session.pending.w || h !== session.pending.h) {
+            clearTimeout(session.settle);
+            session.pending = { w, h, el: canvas(...fit(w, h, 1920)) };
+            session.settle = setTimeout(() => {
+              if (live !== session || !session.pending) return;
+              const { w, h, el } = session.pending;
+              session.raw = el;
+              session.pending = null;
+              setSource({ name: 'Screen capture', el, w, h, duration: 0 });
+              busy = false;
+            }, 750);
+          }
+          const pen = session.pending.el;
+          pen.getContext('2d').drawImage(frame, 0, 0, pen.width, pen.height);
+          continue;
         }
         if (frame.displayWidth !== src.w || frame.displayHeight !== src.h) {
           finishLive(
@@ -1013,6 +1031,7 @@ $('capture').onclick = async () => {
     const track = stream.getVideoTracks()[0];
     const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
     const session = (live = { stream, reader });
+    toast('Preparing screen preview…');
     track.onended = () => {
       if (live === session) finishLive();
     };
@@ -1021,7 +1040,7 @@ $('capture').onclick = async () => {
         stopTracks(session);
         live = null;
         busy = false;
-        toast('No screen frames received. Select a different window.');
+        toast('No stable screen preview. Select a different window.');
       }
     }, 10000);
     readScreen(session);

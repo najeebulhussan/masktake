@@ -10,7 +10,7 @@ For questions, contact the maintainer through https://github.com/najeebulhussan/
 
 ## Before you start
 
-The browser shows a screen picker. The chosen screen, tab or window is visible to the editor from the moment you grant access. Raw pixels exist in local working memory and in the live preview while you place masks. Choose the narrowest source you need. Keep other people away from the preview while sensitive information is visible.
+The browser shows a screen picker. The chosen screen, tab or window is visible to the editor from the moment you grant access. The preview waits for 750 ms without a frame size change before showing the selected source. Raw pixels exist in local working memory and in the live preview while you place masks. Choose the narrowest source you need. Keep other people away from the preview while sensitive information is visible.
 
 ## During a recording
 
