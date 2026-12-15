@@ -62,6 +62,8 @@ try {
     }, n);
   await seek(2.5);
   await shot('03-tracking');
+  assert.equal(await page.locator('#layers .tile.blur').count(), 1, 'tracking keeps Blur');
+  await click('solidify');
   await page.locator('#formats [data-value=webm]').click();
   await click('export');
   await page.locator('#save').waitFor();
@@ -120,6 +122,11 @@ try {
     steps: 8,
   });
   await page.mouse.up();
+  assert.equal(
+    await page.locator('#layers .tile.blur').count(),
+    1,
+    'dragging on imported video starts with Blur',
+  );
   await click('track');
   await page.locator('#analysis').waitFor({ state: 'hidden', timeout: 60000 });
   console.log('Imported clip', await page.locator('#toast').textContent());

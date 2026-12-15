@@ -102,17 +102,7 @@ async function findScreenshotBoxes(image, w, h, existing, signal, videoReader = 
   }
   signal.throwIfAborted();
 
-  const fresh = boxes.filter(
-    (b) =>
-      !existing.some(
-        (m) =>
-          !cosmetic(m) &&
-          m.x <= b.x &&
-          m.y <= b.y &&
-          m.x + m.w >= b.x + b.w &&
-          m.y + m.h >= b.y + b.h,
-      ),
-  );
+  const fresh = boxes.filter((box) => needsScanMask(scanMaskState(existing, box), style));
   return { boxes, fresh, partial };
 }
 $('scan').onclick = () => {
@@ -137,7 +127,6 @@ $('scan').onclick = () => {
         const first = masks.length;
         for (const { kind, ...box } of fresh) {
           newMask(box);
-          if (cosmetic(masks[selected])) masks[selected].style = 'stripe';
           masks[selected].name = scanLabels[kind] + ' · ' + serial;
         }
         selected = first;
@@ -147,7 +136,7 @@ $('scan').onclick = () => {
         (fresh.length
           ? fresh.length + ' masks added.'
           : boxes.length
-            ? 'Matches already covered.'
+            ? 'Matching areas already have masks.'
             : 'No matches detected.') +
         ' Check for missed text before sharing.'
       );

@@ -1,4 +1,5 @@
 export const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(n, max));
+export const defaultMaskStyle = 'blur';
 export const types = ['ink', 'paper', 'stripe', 'blur', 'mosaic'];
 export function fit(w, h, limit) {
   const s = Math.min(1, limit / Math.max(w, h));

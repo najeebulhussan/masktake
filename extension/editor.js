@@ -2,6 +2,7 @@
 (()=>{
 // core.js
 const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(n, max));
+const defaultMaskStyle = 'blur';
 const types = ['ink', 'paper', 'stripe', 'blur', 'mosaic'];
 function fit(w, h, limit) {
   const s = Math.min(1, limit / Math.max(w, h));
@@ -314,14 +315,37 @@ function scanLocations(frames) {
   return { groups, partial, count: frames.length };
 }
 
-function coversHit(mask, hit) {
+function containsHit(mask, hit) {
   // The caller supplies the interpolated mask at the time of this hit.
   return (
-    ['ink', 'stripe', 'paper'].includes(mask.style) &&
     mask.x <= hit.x &&
     mask.y <= hit.y &&
     mask.x + mask.w + 1e-10 >= hit.x + hit.w &&
     mask.y + mask.h + 1e-10 >= hit.y + hit.h
+  );
+}
+
+function coversHit(mask, hit) {
+  return ['ink', 'stripe', 'paper'].includes(mask.style) && containsHit(mask, hit);
+}
+
+// Keep visual effects distinct from solid coverage. An opaque layer always
+// wins, even if another layer was drawn over it later.
+function scanMaskState(layers, hit) {
+  let state = 'uncovered';
+  for (const mask of layers) {
+    if (coversHit(mask, hit)) return 'covered';
+    if ((mask.style === 'blur' || mask.style === 'mosaic') && containsHit(mask, hit))
+      state = mask.style;
+  }
+  return state;
+}
+
+// Rescanning should never stack cosmetic effects on the same detection.
+// An explicitly chosen solid style can still cover a previously blurred hit.
+function needsScanMask(state, style) {
+  return (
+    state === 'uncovered' || (state !== 'covered' && ['ink', 'stripe', 'paper'].includes(style))
   );
 }
 
@@ -772,7 +796,7 @@ const sampleMasks = [
     y: 352 / 810,
     w: 314 / 1440,
     h: 48 / 810,
-    style: 'stripe',
+    style: 'blur',
     name: 'Email address',
   },
   { x: 498 / 1440, y: 417 / 810, w: 434 / 1440, h: 48 / 810, style: 'ink', name: 'Access token' },
@@ -956,7 +980,7 @@ const badgeMask = {
   y: 350 / 810,
   w: 348 / 1440,
   h: 106 / 810,
-  style: 'stripe',
+  style: 'blur',
   name: 'Moving badge',
 };
 function movingSample(c, t) {
@@ -1511,7 +1535,7 @@ for (const item of $('rate').options) {
 let src,
   masks = [],
   selected = -1,
-  style = 'stripe',
+  style = defaultMaskStyle,
   history = [],
   future = [],
   drag;
@@ -1814,6 +1838,7 @@ function pick(i) {
   if (masks[i]) style = masks[i].style;
   syncTools();
   syncBatch();
+  syncVideoReview();
   outline();
   [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
   buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
@@ -1869,7 +1894,6 @@ function refresh() {
     $('layers').append(row);
   });
   pick(selected);
-  syncVideoReview();
   render();
   filmstrip();
 }
@@ -2112,7 +2136,7 @@ function setSource(next) {
   masks = structuredClone(src.initial || []);
   serial = masks.length;
   selected = masks.length ? 0 : -1;
-  style = 'stripe';
+  style = defaultMaskStyle;
   if (next.batchItem) {
     ({ masks, selected, style, serial, history, future } = batch.items[batch.index]);
   }
@@ -2736,7 +2760,9 @@ $('export').onclick = async () => {
         'Check the ' +
         (format === 'png' ? 'image' : 'entire clip') +
         ' before sharing. ' +
-        (videoReport?.groups.some((group) => group.hits.some((hit) => !hitCovered(hit)))
+        (videoReport?.groups.some((group) =>
+          group.hits.some((hit) => hitState(hit) === 'uncovered'),
+        )
           ? 'Some scan findings are still uncovered. '
           : '') +
         (masks.some(cosmetic) || src.softBaked
@@ -2873,17 +2899,7 @@ async function findScreenshotBoxes(image, w, h, existing, signal, videoReader = 
   }
   signal.throwIfAborted();
 
-  const fresh = boxes.filter(
-    (b) =>
-      !existing.some(
-        (m) =>
-          !cosmetic(m) &&
-          m.x <= b.x &&
-          m.y <= b.y &&
-          m.x + m.w >= b.x + b.w &&
-          m.y + m.h >= b.y + b.h,
-      ),
-  );
+  const fresh = boxes.filter((box) => needsScanMask(scanMaskState(existing, box), style));
   return { boxes, fresh, partial };
 }
 $('scan').onclick = () => {
@@ -2908,7 +2924,6 @@ $('scan').onclick = () => {
         const first = masks.length;
         for (const { kind, ...box } of fresh) {
           newMask(box);
-          if (cosmetic(masks[selected])) masks[selected].style = 'stripe';
           masks[selected].name = scanLabels[kind] + ' · ' + serial;
         }
         selected = first;
@@ -2918,7 +2933,7 @@ $('scan').onclick = () => {
         (fresh.length
           ? fresh.length + ' masks added.'
           : boxes.length
-            ? 'Matches already covered.'
+            ? 'Matching areas already have masks.'
             : 'No matches detected.') +
         ' Check for missed text before sharing.'
       );
@@ -3021,7 +3036,7 @@ const itemFor = (el) => ({
   el,
   masks: [],
   selected: -1,
-  style: 'stripe',
+  style: defaultMaskStyle,
   serial: 0,
   history: [],
   future: [],
@@ -3319,7 +3334,7 @@ $('batchScan').onclick = () => {
         fresh.map(({ kind, ...box }) => ({
           ...box,
           label: scanLabels[kind],
-          style: 'stripe',
+          style,
           strength: 48,
         })),
       );
@@ -3408,12 +3423,12 @@ function jumpToHit(hit) {
   seek(hit.time);
   reviewFocus();
 }
-function hitCovered(hit) {
-  return masks.some((m) => coversHit(posed(m, hit.time), hit));
+function hitState(hit) {
+  return scanMaskState(activeMasks(hit.time), hit);
 }
 function applyLocations(groups) {
   if (!videoReport || busy || live || drag) return;
-  const open = groups.filter((g) => !g.hits.every(hitCovered));
+  const open = groups.filter((g) => g.hits.some((hit) => needsScanMask(hitState(hit), style)));
   if (!open.length) return;
   pause();
   stopComparing();
@@ -3421,7 +3436,6 @@ function applyLocations(groups) {
   focusedHit = null;
   for (const { kind, box } of open) {
     newMask(box);
-    masks[selected].style = 'ink';
     masks[selected].name = scanLabels[kind] + ' · ' + serial;
   }
   refresh();
@@ -3457,30 +3471,53 @@ function syncVideoReview() {
   $('scanMarks').replaceChildren();
   $('videoReview').hidden = false;
   const markers = new Map();
-  let covered = 0;
+  let covered = 0,
+    softened = 0,
+    remaining = 0;
+  const action = style === 'blur' ? 'Blur' : style === 'mosaic' ? 'Pixelate' : 'Cover';
+  const descriptions = {
+    covered: 'Covered',
+    blur: 'Blurred',
+    mosaic: 'Pixelated',
+    uncovered: 'Check this frame',
+  };
+  const frames = new Map();
+  let hasMosaic = false;
+
   for (const group of groups) {
     const label = scanLabels[group.kind];
     const item = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = label;
     item.append(title);
-    const done = group.hits.every(hitCovered);
-    if (done) covered++;
+    let pending = false,
+      allSolid = true,
+      allMasked = true;
     for (const hit of group.hits) {
-      const ok = hitCovered(hit);
-      markers.set(hit.time, ok && (markers.get(hit.time) ?? true));
+      if (!frames.has(hit.time)) frames.set(hit.time, activeMasks(hit.time));
+      const state = scanMaskState(frames.get(hit.time), hit);
+      hasMosaic ||= state === 'mosaic';
+      pending ||= needsScanMask(state, style);
+      allSolid &&= state === 'covered';
+      allMasked &&= state !== 'uncovered';
+      // If several findings share a frame, flag any missing mask first.
+      const prior = markers.get(hit.time) ?? 'covered';
+      if (prior === 'covered' || state === 'uncovered') markers.set(hit.time, state);
       const stamp = document.createElement('button');
       stamp.textContent = clock(hit.time);
-      stamp.title = label + ' at ' + clock(hit.time) + (ok ? ' · Covered' : ' · Check this frame');
+      stamp.title = label + ' at ' + clock(hit.time) + ' · ' + descriptions[state];
       stamp.ariaLabel = stamp.title;
-      stamp.className = ok ? 'covered' : 'uncovered';
-      if (ok) stamp.prepend(icon('check'));
+      stamp.className = state === 'blur' || state === 'mosaic' ? 'soft' : state;
+      if (state === 'covered') stamp.prepend(icon('check'));
       stamp.onclick = () => jumpToHit(hit);
       item.append(stamp);
     }
-    if (!done) {
+    if (allSolid) covered++;
+    else if (allMasked) softened++;
+    if (pending) {
+      remaining++;
       const add = document.createElement('button');
-      add.title = add.ariaLabel = 'Cover ' + label + ' across the whole clip';
+      add.title = add.ariaLabel = action + ' ' + label + ' across the whole clip';
       add.append(icon('plus'));
       add.onclick = () => applyLocations([group]);
       item.append(add);
@@ -3488,10 +3525,10 @@ function syncVideoReview() {
     rail.append(item);
   }
   rail.scrollLeft = scroll;
-  for (const [t, done] of markers) {
+  for (const [t, state] of markers) {
     const mark = document.createElement('i');
     mark.style.left = pct(t / src.duration);
-    mark.className = done ? 'covered' : 'uncovered';
+    mark.className = state === 'blur' || state === 'mosaic' ? 'soft' : state;
     $('scanMarks').append(mark);
   }
   const tally = groups.length
@@ -3501,13 +3538,27 @@ function syncVideoReview() {
       (groups.length === 1 ? ' location covered' : ' locations covered')
     : 'No matches found';
   $('scanSummary').textContent =
-    tally + ' · ' + count + ' frame' + (count === 1 ? '' : 's') + ' sampled';
+    (softened
+      ? covered +
+        ' solid · ' +
+        softened +
+        (hasMosaic ? ' with effects · ' : ' blurred · ') +
+        (groups.length - covered - softened) +
+        ' unmasked'
+      : tally) +
+    ' · ' +
+    count +
+    ' frame' +
+    (count === 1 ? '' : 's') +
+    ' sampled';
   $('scanNotice').textContent =
     (partial ? 'Partial results. Narrow the trim and rescan. ' : '') +
     'Sampling can miss text. Check the full clip.' +
     (groups.length ? ' Covers stay in place throughout.' : '');
   $('coverAll').hidden = !groups.length;
-  $('coverAll').disabled = covered === groups.length;
+  $('coverAll').disabled = !remaining;
+  $('coverAll').textContent = action + ' all';
+  $('coverAll').title = action + ' detected areas throughout the clip';
 }
 $('coverAll').onclick = () => applyLocations(videoReport.groups);
 $('clearScan').onclick = clearVideoReport;
@@ -3556,7 +3607,7 @@ async function scanClip(signal) {
     const first = videoReport.groups[0]?.hits[0];
     if (first) jumpToHit(first);
     return first
-      ? 'Choose a timestamp to review it. + covers one location.'
+      ? 'Choose a timestamp to review it. + applies the current style.'
       : 'No matches in sampled frames. Check the whole clip.';
   } finally {
     reader.close();

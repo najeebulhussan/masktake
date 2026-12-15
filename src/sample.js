@@ -5,7 +5,7 @@ export const sampleMasks = [
     y: 352 / 810,
     w: 314 / 1440,
     h: 48 / 810,
-    style: 'stripe',
+    style: 'blur',
     name: 'Email address',
   },
   { x: 498 / 1440, y: 417 / 810, w: 434 / 1440, h: 48 / 810, style: 'ink', name: 'Access token' },
@@ -189,7 +189,7 @@ export const badgeMask = {
   y: 350 / 810,
   w: 348 / 1440,
   h: 106 / 810,
-  style: 'stripe',
+  style: 'blur',
   name: 'Moving badge',
 };
 export function movingSample(c, t) {

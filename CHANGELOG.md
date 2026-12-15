@@ -1,5 +1,11 @@
 # Changes
 
+## 0.6.1
+
+- Start with Blur selected for new drawings, the Add button, live recording masks and all editor scans. Pick another style before scanning to use it for new matches.
+- Use **Blur all** in video review. Purple timestamps show cosmetic effects, while green checkmarks indicate full opaque coverage of a sampled detection. Repeating a scan skips areas already blurred.
+- Use **Use solid masks** to convert unlocked effects to Ink before sharing sensitive details. The extension’s temporary page covers remain opaque.
+
 ## 0.6.0
 
 - Scan up to 24 frames of a trimmed video with the local English OCR engine. Try the six-second Dispatch demo with three fictional delivery updates.

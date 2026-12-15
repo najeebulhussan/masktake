@@ -22,7 +22,7 @@ Cover private details before sharing a bug report, tutorial or screen recording.
 
 Open Masktake on a web page and select “Mask this tab” to cover common email addresses, IPv4 addresses and long numbers. The extension updates its covers as the page changes. Select “Remove page masks” or reload the page to clear them.
 
-Open the editor to import a screenshot, edit a video or record a tab or window. Draw opaque covers, adjust blur or mosaic, scan a still screenshot for common text patterns, or track a selected detail in a clip. You can adjust the resulting masks and keyframes before exporting a PNG, GIF or silent WebM.
+Open the editor to import a screenshot, edit a video or record a tab or window. New masks start with adjustable blur. Choose an opaque style for private information. You can draw covers, apply mosaic, scan a still screenshot for common text patterns, or track a selected detail in a clip. You can adjust the resulting masks and keyframes before exporting a PNG, GIF or silent WebM.
 
 Choose Batch screenshots to check up to 20 still images. Scan the set locally, apply a recurring cover at the same relative position and review each image before saving a ZIP of numbered PNGs.
 
@@ -65,7 +65,7 @@ The extension temporarily processes website text, images, pasted excerpts and se
 3. Choose “Open Masktake editor”. The moving car example opens with a prepared path. Use Original to compare the plate, then Re-track to recompute its motion from the frames. In Screenshot, choose “Scan text” and inspect the three editable masks. Select Export PNG to review the result.
 4. Choose Moving badge and Track forward. Press Play and check the position across the clip. No camera, microphone or screen access is needed to try these examples.
 5. Choose Batch screenshots in the popup, select Try 3 samples, then Scan all. Review all images and download the ZIP. Confirm it contains three numbered PNGs.
-6. Open Video scan and select Scan video. Jump to the check-in IP address, add a cover and choose Cover all. Undo and verify the remaining highlighted timestamps.
+6. Open Video scan and select Scan video. Jump to the check-in IP address, blur one location with + and choose Blur all. Verify the purple timestamps. Choose Use solid masks and verify the checkmarks.
 7. For the optional recorder, choose a test tab in the browser picker, draw a cover and click Start recording. Stop the recording before exporting.
 
 ## Assets and final checks

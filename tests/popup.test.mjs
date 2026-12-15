@@ -18,7 +18,7 @@ async function popup(url) {
   };
   const chrome = {
     runtime: {
-      getManifest: () => ({ version: '0.6.0' }),
+      getManifest: () => ({ version: '0.6.1' }),
       getURL: (name) => 'chrome-extension://test/' + name,
     },
     tabs: {
@@ -72,7 +72,7 @@ test('Popup avoids injection on restricted pages', async () => {
 });
 test('Popup shows the manifest version and opens batch import without touching the page', async () => {
   const { elements, calls } = await popup('https://example.test/');
-  assert.equal(elements.version.textContent, 'v0.6.0');
+  assert.equal(elements.version.textContent, 'v0.6.1');
   elements.openBatch.onclick();
   assert.deepEqual(calls, ['chrome-extension://test/editor.html#batch-import']);
 });

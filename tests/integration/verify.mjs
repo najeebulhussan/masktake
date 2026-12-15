@@ -17,6 +17,10 @@ export async function verifyOCR(page) {
   await page.locator('#undo').click();
   assert.equal(await page.locator('#layers .layer').count(), 0);
   await page.locator('#redo').click();
+  assert.equal(await page.locator('#layers .tile.blur').count(), 3, 'OCR starts with Blur');
+  assert(await page.locator('#caution').isVisible());
+  await page.locator('#solidify').click();
+  assert.equal(await page.locator('#layers .tile.ink').count(), 3);
   await page.locator('#export').click();
   await page.locator('#save').waitFor();
   const pixels = await page.locator('#output img').evaluate(async (img) => {
@@ -41,4 +45,6 @@ export async function verifyOCR(page) {
     assert.ok(inside < 100 && outside > 200, JSON.stringify(pixels));
   console.log('PASS three opaque regions and unmasked surroundings in exported PNG');
   await page.locator('#close').click();
+  await page.locator('#undo').click();
+  assert.equal(await page.locator('#layers .tile.blur').count(), 3);
 }
