@@ -32,7 +32,7 @@ def png(name, width, height):
         raise ValueError(f'Wrong dimensions: {name}')
 
 
-for shot in ['01-editor', '02-screenshot', '03-tracking']:
+for shot in ['01-editor', '02-screenshot', '03-tracking', '04-moving-car']:
     png(f'{shot}.png', 1280, 800)
 png('promo-440x280.png', 440, 280)
 png('promo-1400x560.png', 1400, 560)
@@ -48,7 +48,8 @@ for source in [root / 'docs' / 'STORE-LISTING.md', root / 'PRIVACY.md',
                root / 'LICENSE', dist / 'Masktake-Chrome.zip']:
     shutil.copyfile(source, store / source.name)
 pack(store, dist / 'Masktake-Store-Kit.zip')
-parts = ['Masktake.html', 'Masktake-Chrome.zip', 'Masktake-Store-Kit.zip']
+shutil.copyfile(dist / 'site' / 'moving-car.gif', dist / 'Masktake-Moving-Car.gif')
+parts = ['Masktake.html', 'Masktake-Chrome.zip', 'Masktake-Store-Kit.zip', 'Masktake-Moving-Car.gif']
 checksums = ''.join(f'{sha256((dist / name).read_bytes()).hexdigest()}  {name}\n' for name in parts)
 (dist / 'SHA256SUMS.txt').write_bytes(checksums.encode('ascii'))
 print(checksums)

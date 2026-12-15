@@ -38,6 +38,7 @@
     click('close');
   }
   try {
+    click('terminalDemo');
     assert($('count').value === '2', 'demo masks loaded');
     click('add');
     assert($('count').value === '3', 'add mask');
@@ -72,7 +73,7 @@
     assert($('dots').childElementCount === 0, 'make fixed clears points');
     click('undo');
     assert($('dots').childElementCount === 2, 'undo restores motion');
-    click('example');
+    click('terminalDemo');
     click('log');
     $('rawText').value = 'tester@example.test | 192.0.2.88 | +92 300 1234567';
     $('rawText').dispatchEvent(new Event('input'));
@@ -86,6 +87,7 @@
     await save('png', 'TEXT');
     window.confirm = () => true;
     click('example');
+    click('terminalDemo');
     const raw = document.createElement('canvas');
     raw.width = 640;
     raw.height = 360;

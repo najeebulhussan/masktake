@@ -9,6 +9,9 @@ Edit the files in `src/`, then run `node build.mjs` and `npm test`. Commit the r
 | File | Responsibility |
 | --- | --- |
 | `src/core.js` | Geometry, rendering covers, timing and size retries |
+| `src/controls.js` | Precision inputs, preview comparison, layer controls, zoom and demo startup |
+| `src/coast.js` | Synthetic coastal drive and its reference plate trajectory |
+| `src/tracker.js` | Patch sampling and ambiguity checks |
 | `src/motion.js` | Keyframe interpolation in the source clip’s time coordinates |
 | `src/privacy.js` | Shared, local text patterns |
 | `src/page.js` | Page scanning and highlight lifecycle |
@@ -52,6 +55,7 @@ npm ci --prefix tests/integration --ignore-scripts
 npm run package
 node tests/integration/node_modules/playwright/cli.js install chromium --only-shell
 node tests/integration/release.mjs --store
+node tests/integration/studio.mjs --store
 python tools/archives.py
 ```
 

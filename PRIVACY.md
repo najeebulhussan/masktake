@@ -1,6 +1,6 @@
 # Masktake privacy policy
 
-Effective December 15, 2026 · Version 0.3.0
+Effective December 15, 2026 · Version 0.4.0
 
 Masktake is an open-source editor and optional Chrome extension maintained by najeebulhussan. It processes your inputs on your device to cover private details for an export. The maintainer does not receive, sell or share your screen, files, recognized text or page contents. No account, tracking ID, ad service or analytics service is used.
 
@@ -14,15 +14,21 @@ The browser shows a screen picker. The chosen screen, tab or window is visible t
 
 ## During a recording
 
-The app requests video only. The captured stream supplies frames to a local canvas. The video encoder receives a second canvas after opaque masks have been painted. Editable masks are locked while a take is in progress. If the delivered frame dimensions change, the take stops before the new frame is painted. Other changes such as zooming, switching tabs within a window or scrolling can move information out of the covered rectangles without changing those dimensions.
+The app requests video only. The captured stream supplies frames to a local canvas. The video encoder receives a second canvas after the selected effects have been painted. Editable masks are locked while a take is in progress. If the delivered frame dimensions change, the take stops before the new frame is painted. Other changes such as zooming, switching tabs within a window or scrolling can move information out of the covered rectangles without changing those dimensions.
 
 Live covers remain fixed. During review you can add keyframes manually or use Track forward. The tracker compares a selected image patch with nearby pixels. Fast motion, similar objects, occlusion and changes in scale can cause drift or a lost target. No face identification is performed. Add generous margins, especially around shadows, cursor tooltips and auto-complete panels. Masktake cannot tell whether you covered the right area. Use fake data whenever practical.
+
+## Opaque covers, blur and mosaic
+
+Ink, Paper and Stripe cover the selected rectangle with an opaque base. Blur and Mosaic transform the source pixels and can leave text, faces or other information recognizable. The strength setting controls appearance and offers no guarantee of anonymity. Use opaque covers over sensitive areas. The solid mask shortcut applies to unlocked effects. Check any locked layers separately. Live effects are baked into the recording and cannot be changed afterward. You can add new solid covers on top.
+
+The Original comparison is available only for the built-in fictional demos. Exports always use the current layers, including when the demo is displaying its original frame. Zoom and playback speed change only the editor preview.
 
 ## Imports and exports
 
 An imported clip or image is decoded locally. Uncovered source pixels and thumbnail buffers can exist in memory during editing. You can undo the covers on an import until you export it. Recording-time masks are part of the encoded recording. Exports contain newly rendered frames without the source audio, filename, mask labels or edit history. The source file is unchanged.
 
-The editor does not upload files, use cookies, write project state to browser storage or load external code. A content security policy blocks network connections. These properties apply to the unmodified app. Operating-system caches, extensions, other recording tools, browser history and any files you save are outside its control. Closing a tab does not guarantee secure memory erasure.
+Selecting Copy PNG writes the reviewed PNG to your system clipboard. Clipboard managers or device synchronization can retain copies. The editor does not read clipboard contents in the background. The editor does not upload files, use cookies, write project state to browser storage or load external code. A content security policy blocks network connections. These properties apply to the unmodified app. Operating-system caches, extensions, other recording tools, browser history and any files you save are outside its control. Closing a tab does not guarantee secure memory erasure.
 
 Review the exported file before posting. If a real secret has already been exposed, follow your organization's incident response process. Avoid including private clips or actual secrets in public bug reports.
 
@@ -32,7 +38,7 @@ Scan text runs only when selected on a still image. The packaged editor sends a 
 
 ## Text excerpts
 
-The original excerpt is visible while editing. The text tool replaces detected patterns before drawing a fresh image. The editor clears the text fields on dialog close. It does not modify your clipboard. A number or email pattern can match the wrong thing and cannot recognize every format. Personal names, credentials and identifying context can remain. Review the text and the pixels.
+The original excerpt is visible while editing. The text tool replaces detected patterns before drawing a fresh image. The editor clears the text fields on dialog close. The text tool does not modify your clipboard. A number or email pattern can match the wrong thing and cannot recognize every format. Personal names, credentials and identifying context can remain. Review the text and the pixels.
 
 ## Optional Chrome extension
 

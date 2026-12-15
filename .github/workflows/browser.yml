@@ -50,4 +50,5 @@ jobs:
       - run: npm run package
       - run: node tests/integration/node_modules/playwright/cli.js install chromium --only-shell
       - run: node tests/integration/release.mjs --store
+      - run: node tests/integration/studio.mjs --store
       - run: python tools/archives.py

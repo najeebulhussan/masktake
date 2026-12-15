@@ -2,7 +2,7 @@
 (()=>{
 // core.js
 const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(n, max));
-const types = ['ink', 'paper', 'stripe'];
+const types = ['ink', 'paper', 'stripe', 'blur', 'mosaic'];
 function fit(w, h, limit) {
   const s = Math.min(1, limit / Math.max(w, h));
   return [w, h].map((n) => Math.max(2, 2 * Math.round((n * s) / 2)));
@@ -26,7 +26,70 @@ function pixels(m, W, H) {
   if (!(r > x && b > y)) throw new Error('Mask outside frame');
   return [x, y, r - x, b - y];
 }
+const cosmetic = (m) => m?.style === 'blur' || m?.style === 'mosaic';
+
+// Approximate a Gaussian with three separable box passes on a reduced image.
+// Clamp at the mask edge so the filter never samples unrelated neighbours.
+function smoothRGB(pixels, width, height) {
+  const temp = new Uint8ClampedArray(pixels.length);
+  function pass(src, dst, lines, length, step, stride) {
+    for (let line = 0; line < lines; line++) {
+      const start = line * stride;
+      for (let p = 0; p < length; p++) {
+        const at = start + p * step;
+        const left = start + Math.max(0, p - 1) * step;
+        const right = start + Math.min(length - 1, p + 1) * step;
+        for (let c = 0; c < 3; c++)
+          dst[at + c] = (src[left + c] + src[at + c] + src[right + c]) / 3;
+        dst[at + 3] = 255;
+      }
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    pass(pixels, temp, height, width, 4, 4 * width);
+    pass(temp, pixels, width, height, 4 * width, 4);
+  }
+}
+let filterSurface;
+function paintEffect(ctx, m) {
+  const { width: W, height: H } = ctx.canvas;
+  const [x, y, w, h] = pixels(m, W, H);
+  const block = Math.max(
+    2,
+    ((1.5 + clamp(m.strength ?? 48, 1, 100) * 0.14) * Math.max(W, H)) / 1440,
+  );
+  const scale = m.style === 'blur' ? block : block * 2.6;
+  const rw = Math.max(1, Math.ceil(w / scale)),
+    rh = Math.max(1, Math.ceil(h / scale));
+  filterSurface ||= document.createElement('canvas');
+  const s = filterSurface;
+  if (s.width !== rw) s.width = rw;
+  if (s.height !== rh) s.height = rh;
+  const p = s.getContext('2d', { alpha: false, willReadFrequently: true });
+  p.imageSmoothingEnabled = true;
+  p.imageSmoothingQuality = 'high';
+  p.drawImage(ctx.canvas, x, y, w, h, 0, 0, rw, rh);
+  if (m.style === 'blur') {
+    const patch = p.getImageData(0, 0, rw, rh);
+    smoothRGB(patch.data, rw, rh);
+    p.putImageData(patch, 0, 0);
+  }
+  ctx.save();
+  ctx.imageSmoothingEnabled = m.style === 'blur';
+  ctx.drawImage(s, x, y, w, h);
+  ctx.restore();
+  p.clearRect(0, 0, rw, rh);
+}
+// Paint solid masks before sampling any overlapping effect. Reapply them
+// above effects so no blur or mosaic can weaken their hard edges.
 function cover(ctx, masks) {
+  const hard = masks.filter((m) => !cosmetic(m));
+  coverOpaque(ctx, hard);
+  if (hard.length === masks.length) return;
+  for (const m of masks) if (cosmetic(m)) paintEffect(ctx, m);
+  coverOpaque(ctx, hard);
+}
+function coverOpaque(ctx, masks) {
   const { width: W, height: H } = ctx.canvas;
   for (const m of masks) {
     const [x, y, w, h] = pixels(m, W, H);
@@ -114,6 +177,34 @@ function dropKey(mask, time) {
 }
 function reposition(mask, box, time) {
   return mask.keys?.length ? putKey(mask, time, box) : { ...mask, ...boundsOf(box) };
+}
+
+// Copies move as a unit. Keep the same offset for every keyframe and
+// preserve dimensions and timing even if an edge limits the shift.
+function duplicateMask(mask, name) {
+  const copy = structuredClone(mask);
+  const points = [copy, ...(copy.keys || [])];
+  for (const [axis, size] of [
+    ['x', 'w'],
+    ['y', 'h'],
+  ]) {
+    const end = Math.min(...points.map((k) => 1 - k[axis] - k[size]));
+    const start = Math.min(...points.map((k) => k[axis]));
+    const delta = end >= 0.025 ? 0.025 : start >= 0.025 ? -0.025 : Math.max(0, end);
+    for (const k of points) k[axis] += delta;
+  }
+  return { ...copy, locked: false, name };
+}
+function exactBox(box, axis, value, width, height) {
+  const next = boundsOf(box);
+  const int = Math.round(Number(value));
+  if (!Number.isFinite(int) || String(value).trim() === '') return next;
+  const len = axis === 'x' || axis === 'w' ? width : height;
+  const other = { x: 'w', y: 'h', w: 'x', h: 'y' }[axis];
+  if (!other) return next;
+  const min = axis === 'x' || axis === 'y' ? 0 : 1 / len;
+  next[axis] = Math.max(0, Math.min(1 - next[other], Math.max(min, int / len)));
+  return next;
 }
 
 // tracker.js
@@ -786,9 +877,284 @@ function movingSample(c, t) {
   c.restore();
 }
 
+// coast.js
+// Fictional coastal drive. The seeded example is authored on the same clock
+// as the animation. Re-track discards the seed path and matches real pixels.
+function coastPose(t) {
+  return {
+    x: Math.round(95 + 570 * (0.5 - 0.5 * Math.cos((Math.PI * t) / 6))),
+    y: Math.round(388 - 52 * Math.sin((Math.PI * t) / 6) + 2 * Math.sin(8 * t)),
+  };
+}
+function plateAt(t) {
+  const { x, y } = coastPose(t);
+  return { x: (x + 94) / 1440, y: (y + 159) / 810, w: 192 / 1440, h: 65 / 810 };
+}
+function plateExample() {
+  return {
+    ...plateAt(0),
+    style: 'blur',
+    strength: 48,
+    name: 'License plate',
+    keys: Array.from({ length: 73 }, (_, i) => ({
+      ms: Math.round((i * 1000) / 12),
+      ...plateAt(i / 12),
+    })),
+  };
+}
+
+let coastSky, coupe;
+function art(c) {
+  const path = (d, fill, stroke, w = 1) => {
+    const p = new Path2D(d);
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill(p);
+    }
+    if (stroke) {
+      c.strokeStyle = stroke;
+      c.lineWidth = w;
+      c.stroke(p);
+    }
+  };
+  const box = (x, y, w, h, r, fill) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    c.fill();
+  };
+  const ellipse = (x, y, rx, ry, fill) => {
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    c.fillStyle = fill;
+    c.fill();
+  };
+  const grad = (y, h, ...colors) => {
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+    return g;
+  };
+  return { path, box, ellipse, grad };
+}
+function backdrop() {
+  const layer = canvas(1440, 810),
+    c = layer.getContext('2d');
+  const { box, ellipse, grad, path } = art(c);
+  box(0, 0, 1440, 410, 0, grad(0, 385, '#4943a3', '#ac77c4', '#ff9b99', '#ffd88b'));
+  const glow = c.createRadialGradient(990, 228, 30, 990, 228, 480);
+  glow.addColorStop(0, '#ffdb86');
+  glow.addColorStop(1, '#ff807400');
+  box(0, 0, 1440, 400, 0, glow);
+  ellipse(990, 229, 109, 109, grad(121, 206, '#fffed2', '#ffec98'));
+  for (const [x, y, r] of [
+    [160, 112, 125],
+    [407, 144, 210],
+    [1250, 175, 96],
+    [870, 260, 150],
+    [1100, 278, 188],
+  ]) {
+    path(
+      'M' + (x - r) + ' ' + y + ' q' + r + ' -12 ' + r * 2 + ' -2 q-' + r + ' 6 -' + r * 2 + ' 2',
+      '#ffdbb967',
+    );
+  }
+  path(
+    'M0 135L100 176 167 196 229 220 288 223 407 269 504 260 687 329 820 346 865 359H0Z',
+    '#b46b9c',
+  );
+  path('M0 171L145 195 262 263 315 262 388 306 565 345 610 365H0Z', '#744e91');
+  path('M0 201L92 238 168 246 231 297 327 334 353 364H0Z', '#493c76');
+  path('M1440 202L1326 250 1271 314 1160 342 1130 365H1440Z', '#a76296');
+  path('M1440 244L1326 313 1259 334 1224 365H1440Z', '#59417f');
+  box(0, 360, 1440, 202, 0, grad(360, 173, '#9971a6', '#63509a', '#433b79'));
+  for (let j = 0; j < 78; j++) {
+    const y = 361 + j * 1.78,
+      x = 990 + Math.sin(j * 153.3) * (33 + j);
+    const len = (1 + Math.cos(j * 79)) * 59 + 14;
+    box(x - len / 2, y, len, 1 + (j % 3), 1, j % 3 ? '#ffd398b0' : '#fa9e99d6');
+    box((j * 301) % 1440, y, 16 + (j % 17) * 5, 1, 0, '#ffe1e23d');
+  }
+  path('M0 282L146 338 183 354 226 425 336 466 485 496V565H0Z', '#302957');
+  for (const [x, y, s] of [
+    [593, 150, 1],
+    [660, 107, 0.7],
+    [714, 151, 0.6],
+    [546, 190, 0.6],
+  ]) {
+    c.save();
+    c.translate(x, y);
+    c.scale(s, s);
+    path('M-24 -10 Q-3 -7 0 0 Q10 -11 24 -12 Q7 -5 0 5 Q-8 -5 -24 -10', '#43336c');
+    c.restore();
+  }
+  box(0, 510, 1440, 300, 0, grad(510, 295, '#4a406a', '#302948', '#201d38'));
+  box(0, 546, 1440, 5, 0, '#e59d87');
+  box(0, 556, 1440, 2, 0, '#ecb292');
+  box(0, 777, 1440, 9, 0, '#dd9589');
+  // A repeatable grain on the static sky and road gives the gradients texture.
+  const pixels = c.getImageData(0, 0, 1440, 810);
+  let seed = 827;
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const noise = (seed / 4294967296 - 0.5) * 6;
+    for (let j = 0; j < 3; j++) pixels.data[i + j] += noise;
+  }
+  c.putImageData(pixels, 0, 0);
+  return layer;
+}
+function drawCoupe() {
+  const layer = canvas(740, 338),
+    c = layer.getContext('2d');
+  const { box, ellipse, grad, path } = art(c);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  path('M45 225L78 291 350 300 657 258 700 160 574 130 164 155Z', '#150f27');
+  // Roofline and continuous rear quarter reflection.
+  path(
+    'M40 126L45 100 120 78Q168 11 231 7Q304 -1 425 12Q475 15 584 91L673 109Q703 119 707 151L713 216 701 235 664 241Q654 149 605 158Q564 163 557 258L463 273Q458 174 402 182Q350 183 341 278L66 277 18 241 15 160Z',
+    grad(4, 259, '#ffcd75', '#ff8033', '#fe601d', '#c93522', '#90203b'),
+    '#602240',
+    3,
+  );
+  path(
+    'M105 99L157 51Q187 22 221 20Q342 16 392 29L340 99Z',
+    grad(22, 83, '#fab09c', '#724c79', '#2c2448'),
+    '#431f3f',
+    6,
+  );
+  path('M129 90L211 26H282L187 93Z', '#fff4cc39');
+  path('M244 97L322 22 355 26 292 95Z', '#ffcfbb30');
+  path('M135 99L345 92 336 108 96 108Z', '#281933');
+  path(
+    'M408 34L442 28Q488 39 568 92L370 100Z',
+    grad(24, 76, '#ffbf94', '#875477', '#392c53'),
+    '#47213c',
+    6,
+  );
+  path('M448 28L459 98 472 96 461 33Z', '#2f233e');
+  path('M479 45L523 66 546 88 502 83Z', '#ffe2b665');
+  path('M377 107L577 99 680 115 411 146 359 144Z', '#ffad45');
+  path('M430 141L698 120 705 140 500 169Z', '#ed5415');
+  path('M478 164L567 150 535 230 472 250Z', '#f9691f');
+  path('M472 229L545 211 521 249 471 259Z', '#a22c32');
+  path('M459 270L549 255 556 264 451 280Z', '#ff8750');
+  path('M565 111L552 148 528 222 473 237', null, '#aa3622', 2);
+  path('M412 161L446 166Q468 185 471 259', null, '#ff9055', 4);
+  box(469, 135, 33, 7, 3, '#752744');
+  path('M531 104L549 80 573 77Q587 78 583 92L554 102Z', '#2b1f36');
+  path('M547 86L555 78 576 76 581 84Z', '#ff9550');
+  // Rear deck, light bar, diffuser and fictional registration.
+  path('M26 120L59 97 343 97 407 119 350 164 19 157Z', grad(96, 60, '#ffab45', '#fc6527'));
+  path('M15 155L348 151 346 274 56 275 17 242Z', grad(148, 128, '#fc5d25', '#d43c25', '#822239'));
+  path('M25 125L387 119 368 167 20 170Z', '#371936');
+  path('M28 131L372 125 359 156 28 161Z', '#a12639');
+  for (let i = 0; i < 3; i++) {
+    box(34 + i * 25, 136, 19, 20, 5, '#ff4257');
+    box(34 + i * 25, 137, 18, 7, 3, '#ffd397');
+    box(279 + i * 26, 131, 20, 20, 5, '#ff4052');
+    box(279 + i * 26, 132, 19, 7, 3, '#ffd397');
+  }
+  path('M115 141L266 138', null, '#ff7957', 3);
+  path('M34 109L385 104 395 113 23 122Z', '#411f38');
+  path('M38 105L385 101', null, '#ffdc82', 4);
+  box(94, 159, 192, 65, 8, '#452135');
+  box(101, 165, 178, 53, 5, '#fff0bd');
+  c.font = 'bold 36px monospace';
+  c.fillStyle = '#24182f';
+  c.textAlign = 'center';
+  c.fillText('MT 042', 190, 204);
+  path('M15 230L360 227 341 274 52 279 14 252Z', '#281b33');
+  path('M21 228L355 225', null, '#f57842', 5);
+  for (const x of [51, 278]) {
+    ellipse(x + 14, 250, 25, 11, '#9b7086');
+    ellipse(x + 14, 251, 21, 8, '#120e22');
+  }
+  for (let x = 102; x < 255; x += 23) path('M' + x + ' 244l-9 26h8l10-26Z', '#48304b');
+  return layer;
+}
+function palm(c, x, y, s) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  const { path } = art(c);
+  path('M-13 0Q-2 -175 39 -329L46 -331Q11 -133 14 0Z', '#272042');
+  c.translate(42, -328);
+  for (const [angle, size] of [
+    [-3.28, 0.81],
+    [-2.64, 0.93],
+    [-1.93, 0.71],
+    [-1.12, 0.94],
+    [-0.55, 0.93],
+    [0.04, 0.83],
+    [0.66, 0.75],
+    [1.17, 0.64],
+    [2.44, 0.94],
+  ]) {
+    c.save();
+    c.rotate(angle);
+    c.scale(size, size);
+    path(
+      'M0 0Q76 -62 163 35Q131 13 114 12L99 -1 104 10 83 5 67 -6 70 5 44 1 26 -5 32 2Z',
+      '#272042',
+    );
+    c.restore();
+  }
+  c.restore();
+}
+function coastScene(c, t) {
+  coastSky ||= backdrop();
+  coupe ||= drawCoupe();
+  c.save();
+  c.scale(c.canvas.width / 1440, c.canvas.height / 810);
+  const { box, ellipse, path } = art(c);
+  c.drawImage(coastSky, 0, 0);
+  for (let i = 0; i < 6; i++) palm(c, 190 + 764 * i - t * 315, 532, i % 2 ? 0.81 : 1.23);
+  for (let i = 0; i < 12; i++) box(194 * i - ((t * 543) % 194), 458, 17, 73, 2, '#211d3b');
+  box(0, 455, 1440, 22, 0, '#32264e');
+  box(0, 454, 1440, 4, 0, '#f39897');
+  box(0, 509, 1440, 20, 0, '#231e40');
+  for (let i = -1; i < 5; i++) box(i * 490 - ((t * 897) % 490), 708, 232, 13, 2, '#f5b998');
+  const { x, y } = coastPose(t);
+  c.translate(x, y);
+  ellipse(347, 284, 345, 32, '#18162e99');
+  ellipse(350, 280, 313, 20, '#181127');
+  box(65, 224, 76, 78, 23, '#171427');
+  c.drawImage(coupe, 0, 0);
+  for (const [cx, cy, rx, ry] of [
+    [405, 249, 57, 69],
+    [608, 221, 46, 61],
+  ]) {
+    c.save();
+    c.translate(cx, cy);
+    c.scale(rx / 60, ry / 60);
+    ellipse(-13, 0, 61, 61, '#120e22');
+    ellipse(0, 0, 60, 60, '#211a30');
+    ellipse(0, 0, 44, 44, '#a6828e');
+    ellipse(0, 0, 39, 39, '#352d4b');
+    c.rotate(13 * t);
+    for (let i = 0; i < 7; i++) {
+      c.rotate((2 * Math.PI) / 7);
+      path('M-6 1L-10 -40H1L7 -1Z', '#e7b7a3');
+    }
+    ellipse(0, 0, 12, 12, '#291f38');
+    ellipse(0, 0, 6, 6, '#ff8a49');
+    c.restore();
+  }
+  c.restore();
+}
+
 // app.js
 const $ = (id) => document.getElementById(id);
 const icons = {
+  zoom: 'M16 9A7 7 0 1 1 2 9a7 7 0 1 1 14 0M14 14l7 7M9 6v6M6 9h6',
+  eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  car: 'M3 18V11L6 5H18L21 11V18H3 M3 11H21M6 14H8M16 14H18M5 18V20M19 18V20',
+  warn: 'M12 3L22 21H2L12 3ZM12 9V14M12 17H12.1',
+  stepBack: 'M17 5L8 12L17 19Z M6 5V19',
+  stepNext: 'M7 5L16 12L7 19Z M18 5V19',
+  copy: 'M9 9H21V21H9ZM15 6V3H3V15H6',
+  sliders: 'M3 7H9M13 7H21M3 17H13M17 17H21M9 4H13V10H9ZM13 14H17V20H13Z',
+  unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0M12 15v2',
   scan: 'M3 8V4h5M16 4h5v4M21 16v4h-5M8 20H3v-4M3 12h18',
   text: 'M4 4h16v4M12 4v16M8 20h8M4 8V4',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 15v2',
@@ -887,13 +1253,15 @@ function render() {
     ctx.fillRect(0, 0, view.width, view.height);
     ctx.drawImage(src.el, 0, 0, view.width, view.height);
   }
-  cover(ctx, activeMasks(time));
+  if (!comparing || !src.demo) cover(ctx, activeMasks(time));
   outline();
 }
 function outline() {
   const m = posed(masks[selected], time),
     s = $('selection');
-  s.hidden = !m || playing || !!live?.movie;
+  s.hidden = !m || playing || !!live?.movie || comparing;
+  s.classList.toggle('locked', !!m?.locked);
+  if (m && !$('coords').hidden) syncNumbers(m);
   if (m)
     Object.assign(s.style, { left: pct(m.x), top: pct(m.y), width: pct(m.w), height: pct(m.h) });
 }
@@ -971,13 +1339,15 @@ function play() {
     pause();
     return;
   }
-  if (!src.duration || busy) return;
+  if (!src.duration || busy || drag) return;
   if (time >= to - 0.015) seek(from);
   playing = true;
   outline();
   $('play').replaceChildren(icon('pause'));
   $('play').ariaLabel = 'Pause';
-  const begin = performance.now() - time * 1000;
+  const speed = +$('speed').value;
+  if (src.video) src.video.playbackRate = speed;
+  const begin = performance.now() - (time * 1000) / speed;
   if (src.video)
     src.video.play().catch(() => {
       pause();
@@ -985,7 +1355,10 @@ function play() {
     });
   function tick() {
     if (!playing) return;
-    time = Math.min(to, src.video ? src.video.currentTime : (performance.now() - begin) / 1e3);
+    time = Math.min(
+      to,
+      src.video ? src.video.currentTime : ((performance.now() - begin) * speed) / 1e3,
+    );
     if (time >= to - 0.001 || src.video?.ended) {
       pause();
       seek(to);
@@ -1044,6 +1417,7 @@ function snapshot() {
   return { masks: structuredClone(masks), selected, style };
 }
 function remember(before = snapshot()) {
+  stopComparing();
   history.push(before);
   if (history.length > 80) history.shift();
   future = [];
@@ -1070,7 +1444,13 @@ function updateKeys() {
     $('dots')._keys = null;
     return;
   }
-  $('track').disabled = to - time < 0.04;
+  const retrack = !!mask.demoPlate && src.demo === 'car' && from === 0 && to === src.duration;
+  $('track').textContent = retrack ? 'Re-track' : 'Track forward';
+  $('track').title = retrack
+    ? 'Run the tracker on the original sample from the start'
+    : 'Follow this mask to the next keyframe or trim end';
+  $('track').disabled = !!mask.locked || (!retrack && to - time < 0.04);
+  $('freeze').disabled = $('pin').disabled = !!mask.locked;
   const keys = mask.keys || noKeys;
   const ms = milliseconds(time);
   $('dots').classList.toggle('dense', keys.length > 24);
@@ -1109,7 +1489,7 @@ $('prevKey').onclick = () => jumpKey(-1);
 $('nextKey').onclick = () => jumpKey(1);
 $('pin').onclick = () => {
   const mask = masks[selected];
-  if (!mask || !src.duration || drag || busy) return;
+  if (!mask || mask.locked || !src.duration || drag || busy) return;
   pause();
   remember();
   masks[selected] = mask.keys?.some((k) => k.ms === milliseconds(time))
@@ -1118,28 +1498,31 @@ $('pin').onclick = () => {
   refresh();
 };
 $('freeze').onclick = () => {
-  if (!masks[selected]?.keys || drag || busy) return;
+  if (!masks[selected]?.keys || masks[selected].locked || drag || busy) return;
   pause();
   remember();
   masks[selected] = fixedAt(masks[selected], time);
   refresh();
 };
 function pick(i) {
+  stopComparing();
   selected = i;
   updateKeys();
   if (masks[i]) style = masks[i].style;
+  syncTools();
   outline();
   [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
   buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
 }
 function remove(i) {
-  if (!masks[i] || live?.movie) return;
+  if (!masks[i] || masks[i].locked || live?.movie) return;
   remember();
   masks.splice(i, 1);
   selected = Math.min(i, masks.length - 1);
   refresh();
 }
 function rename(i) {
+  if (masks[i]?.locked || live?.movie) return;
   const name = prompt('Mask name', masks[i].name)?.trim().slice(0, 40);
   if (name) {
     remember();
@@ -1158,6 +1541,8 @@ function refresh() {
     label.textContent = m.name;
     const tile = document.createElement('i');
     tile.className = 'tile ' + m.style;
+    tile.title = m.style;
+    if (m.locked) tile.append(icon('lock'));
     const select = document.createElement('button');
     select.className = 'plain';
     select.append(tile, label);
@@ -1172,6 +1557,7 @@ function refresh() {
       b.className = 'plain square';
       b.title = (action === 'edit' ? 'Rename ' : 'Delete ') + m.name;
       b.ariaLabel = b.title;
+      b.disabled = !!m.locked;
       b.append(icon(action));
       b.onclick = () => (action === 'edit' ? rename(i) : remove(i));
       row.append(b);
@@ -1184,7 +1570,9 @@ function refresh() {
 }
 for (const b of buttons('styles'))
   b.onclick = () => {
+    if (masks[selected]?.locked || live?.movie) return;
     const s = b.dataset.value;
+    pause();
     if (masks[selected]) {
       remember();
       masks[selected].style = s;
@@ -1193,7 +1581,7 @@ for (const b of buttons('styles'))
     refresh();
   };
 function newMask(box) {
-  masks.push({ ...box, style, name: 'Mask ' + ++serial });
+  masks.push({ ...box, style, strength: 48, name: 'Mask ' + ++serial });
   selected = masks.length - 1;
 }
 $('add').onclick = () => {
@@ -1211,7 +1599,7 @@ function point(e) {
 function hit(p) {
   const m = posed(masks[selected], time),
     r = view.getBoundingClientRect();
-  if (m)
+  if (m && !m.locked)
     for (const u of [0, 1])
       for (const v of [0, 1]) {
         if (
@@ -1228,14 +1616,20 @@ function hit(p) {
     const m = posed(mask, time);
     return p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h;
   });
-  return { i, cursor: i < 0 ? 'crosshair' : 'move' };
+  return { i, cursor: i < 0 ? 'crosshair' : masks[i].locked ? 'not-allowed' : 'move' };
 }
 view.onpointerdown = (e) => {
   if (drag || live?.movie || e.button !== 0 || busy) return;
   pause();
-  view.setPointerCapture(e.pointerId);
+  stopComparing();
   const p = point(e),
     { i, anchor } = hit(p);
+  if (masks[i]?.locked) {
+    pick(i);
+    toast('Unlock this mask to edit it.');
+    return;
+  }
+  view.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, p, i, anchor, before: snapshot() };
   pick(i);
 };
@@ -1279,6 +1673,16 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || busy || live?.movie || drag) return;
   if (e.key === 'Escape') document.body.classList.remove('wide');
   if (e.target.matches('input,select')) return;
+  if ((e.key === ',' || e.key === '.') && src.duration && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    stepFrame(e.key === ',' ? -1 : 1);
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd' && masks[selected] && !e.shiftKey) {
+    e.preventDefault();
+    $('duplicate').click();
+    return;
+  }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     $(e.shiftKey ? 'redo' : 'undo').click();
@@ -1288,7 +1692,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     play();
   }
-  if (!masks[selected]) return;
+  if (!masks[selected] || masks[selected].locked) return;
   if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
     remove(selected);
@@ -1368,6 +1772,8 @@ async function loadThumbs(source) {
 }
 function setSource(next) {
   pause();
+  resetZoom();
+  strengthStart = null;
   if (src) {
     if (src.video) {
       src.video.onseeked = null;
@@ -1380,6 +1786,13 @@ function setSource(next) {
     }
     if (src.url) URL.revokeObjectURL(src.url);
   }
+  stopComparing();
+  $('speed').value = '1';
+  $('coords').hidden = true;
+  $('adjust').setAttribute('aria-expanded', 'false');
+  $('compare').hidden = !next.demo;
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
   src = next;
   thumbnails = [];
   history = [];
@@ -1450,9 +1863,13 @@ function replaceOK() {
   );
 }
 $('example').onclick = () => {
+  if (!src.demo) {
+    if (replaceOK()) openCar();
+  } else $(src.demo + 'Demo').click();
+};
+$('terminalDemo').onclick = () => {
   if (replaceOK()) demo();
 };
-$('terminalDemo').onclick = $('example').onclick;
 $('motionDemo').onclick = () => {
   if (replaceOK())
     setSource({
@@ -1476,7 +1893,7 @@ $('imageDemo').onclick = () => {
       duration: 0,
     });
 };
-async function ingest(file, sealed = false) {
+async function ingest(file, sealed = false, softBaked = false) {
   if (!file || (!sealed && !replaceOK())) return;
   pause();
   busy = true;
@@ -1512,6 +1929,7 @@ async function ingest(file, sealed = false) {
         h: v.videoHeight,
         duration: v.duration,
         sealed,
+        softBaked,
       });
       if (sealed) toast('Recording ready. Original masks are baked in. Add more or trim the clip.');
     }
@@ -1612,17 +2030,21 @@ function syncLive() {
   $('discard').hidden = recording;
   $('timer').textContent = 'Live preview';
   $('hint').textContent =
-    src.demo === 'motion'
-      ? 'Track the badge from the start, then play the clip.'
-      : !$('scan').hidden
-        ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
-        : recording
-          ? 'Masks are locked until recording stops.'
-          : active
-            ? 'Cover private areas before starting. Keep the window layout fixed.'
-            : 'Drag on the preview to cover private details.';
-  for (const id of ['add', 'styles', 'layers']) $(id).inert = recording;
+    src.demo === 'car'
+      ? 'Compare the plate with Original or try Re-track.'
+      : src.demo === 'motion'
+        ? 'Track the badge from the start, then play the clip.'
+        : !$('scan').hidden
+          ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
+          : recording
+            ? 'Masks are locked until recording stops.'
+            : active
+              ? 'Cover private areas before starting. Keep the window layout fixed.'
+              : 'Drag on the preview to cover private details.';
+  for (const id of ['add', 'styles', 'layers', 'power', 'tools', 'coords', 'solidify'])
+    $(id).inert = recording;
   $('add').disabled = recording;
+  syncTools();
   syncHistory();
   outline();
 }
@@ -1649,7 +2071,7 @@ async function finishLive(warning = '') {
     const duration = Math.min(60, Math.max(0.1, (performance.now() - session.begin) / 1000));
     const blob = await session.movie.finish(duration);
     demo();
-    await ingest(blob, true);
+    await ingest(blob, true, session.softBaked);
     if (warning) toast(warning);
   } catch (e) {
     demo();
@@ -1756,10 +2178,18 @@ $('start').onclick = () => {
     finishLive();
     return;
   }
+  if (
+    masks.some(cosmetic) &&
+    !confirm(
+      'Blur and mosaic can leave details recognizable. They will be fixed in the recording. Start recording with these effects?',
+    )
+  )
+    return;
   if (!masks.length && !confirm('No masks are set. Record the visible window without covers?'))
     return;
   try {
     render();
+    live.softBaked = masks.some(cosmetic);
     live.movie = new Movie(view.width, view.height, 30);
     live.begin = performance.now();
     live.last = 0;
@@ -1833,7 +2263,10 @@ async function encode(task, edge, rate, limit) {
       const atFrame = activeMasks(from + frame.time);
       cover(ctx, atFrame);
       p.drawImage(view, 0, 0, w, h);
-      cover(p, atFrame);
+      coverOpaque(
+        p,
+        atFrame.filter((m) => !cosmetic(m)),
+      );
       if (gif) {
         gif.add(p.getImageData(0, 0, w, h).data, frame.delay);
         if (gif.length + 1 >= limit) return null;
@@ -1854,7 +2287,20 @@ async function encode(task, edge, rate, limit) {
     movie?.close();
   }
 }
+let clipboardPNG = null;
+$('copyImage').onclick = async () => {
+  const png = clipboardPNG;
+  if (!png) return;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    if (png === clipboardPNG) $('status').textContent = 'Edited PNG copied.';
+  } catch {
+    if (png === clipboardPNG) $('status').textContent = 'Clipboard unavailable. Use Save file.';
+  }
+};
 function clearResult() {
+  clipboardPNG = null;
+  $('copyImage').hidden = true;
   const media = $('output').querySelector('video');
   if (media) {
     media.pause();
@@ -1883,6 +2329,7 @@ $('result').oncancel = (e) => {
 $('export').onclick = async () => {
   if (live || busy || drag) return;
   pause();
+  stopComparing();
   const limit = format === 'gif' && $('budget').checked ? 10000000 : Infinity;
   const max = format === 'gif' ? 30 : 120;
   if (format !== 'png' && to - from > max + 0.0001) {
@@ -1916,6 +2363,10 @@ $('export').onclick = async () => {
       preview.alt = 'Export preview';
       preview.src = outputURL;
       $('output').append(preview);
+      if (format === 'png' && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+        clipboardPNG = blob;
+        $('copyImage').hidden = false;
+      }
       $('save').href = outputURL;
       $('save').download = 'masktake.' + format;
       $('save').hidden = false;
@@ -1931,7 +2382,11 @@ $('export').onclick = async () => {
         'Check the ' +
         (format === 'png' ? 'image' : 'entire clip') +
         ' before sharing. ' +
-        (!masks.length && !src.sealed ? 'No masks applied.' : '');
+        (masks.some(cosmetic) || src.softBaked
+          ? 'Blur and mosaic can leave details recognizable. Use opaque masks for sensitive information.'
+          : !masks.length && !src.sealed
+            ? 'No masks applied.'
+            : '');
       break;
     }
     if (!outputURL && !task.cancelled)
@@ -2052,7 +2507,12 @@ $('scan').onclick = () => {
       const fresh = boxes.filter(
         (b) =>
           !masks.some(
-            (m) => m.x <= b.x && m.y <= b.y && m.x + m.w >= b.x + b.w && m.y + m.h >= b.y + b.h,
+            (m) =>
+              !cosmetic(m) &&
+              m.x <= b.x &&
+              m.y <= b.y &&
+              m.x + m.w >= b.x + b.w &&
+              m.y + m.h >= b.y + b.h,
           ),
       );
       if (fresh.length) {
@@ -2060,6 +2520,7 @@ $('scan').onclick = () => {
         const first = masks.length;
         for (const { kind, ...box } of fresh) {
           newMask(box);
+          if (cosmetic(masks[selected])) masks[selected].style = 'stripe';
           masks[selected].name = labels[kind] + ' · ' + serial;
         }
         selected = first;
@@ -2086,8 +2547,10 @@ function luminance(ctx) {
   return mono;
 }
 async function trackMask(signal) {
-  const mask = masks[selected];
-  const begin = milliseconds(time);
+  const original = masks[selected];
+  const retrack = original.demoPlate && src.demo === 'car' && from === 0 && to === src.duration;
+  const mask = retrack ? { ...original, ...plateAt(0), keys: [] } : original;
+  const begin = retrack ? 0 : milliseconds(time);
   const nextKey = mask.keys?.find((k) => k.ms > begin);
   const end = Math.min(milliseconds(to), nextKey?.ms ?? Infinity, begin + 30000);
   if (end - begin < 40) throw Error('Move earlier in the clip or choose a longer gap.');
@@ -2108,7 +2571,7 @@ async function trackMask(signal) {
   }
   try {
     if (copy) await ready(copy, 'loadeddata', () => (copy.src = src.url));
-    const initial = boundsOf(posed(mask, time));
+    const initial = boundsOf(posed(mask, begin / 1000));
     const seed = seedTracker(await read(begin), width, height, initial);
     if (!seed) throw Error('Select a larger area with distinct edges or use manual keyframes.');
     const points = [{ ms: begin, ...initial }];
@@ -2129,6 +2592,7 @@ async function trackMask(signal) {
     signal.throwIfAborted();
     if (points.length < 2)
       throw Error('No reliable match. Try a distinct object with some padding.');
+    if (retrack && lost) throw Error('Lost the plate. Kept the previous path.');
     const rest = (mask.keys || []).filter((k) => k.ms !== begin);
     remember();
     masks[selected] = { ...mask, keys: [...rest, ...points].sort((a, b) => a.ms - b.ms) };
@@ -2142,6 +2606,7 @@ async function trackMask(signal) {
         '. Correct the path here and check the remaining clip.'
       );
     }
+    if (retrack) seek(0);
     return 'Added ' + points.length + ' points. Play the clip and correct any missed frames.';
   } finally {
     if (copy) {
@@ -2151,12 +2616,208 @@ async function trackMask(signal) {
   }
 }
 $('track').onclick = () => {
-  if (masks[selected] && src.duration)
+  stopComparing();
+  if (masks[selected] && !masks[selected].locked && src.duration)
     analyze(
       'Tracking forward',
       'Following the selected area up to the next keyframe, trim end or 30 seconds.',
       trackMask,
     );
 };
-demo();
+
+// controls.js
+// Comparison applies only to fictional demos. The export path never reads it.
+let comparing = false;
+function compare(on) {
+  comparing = !!(on && src?.demo && !live);
+  $('compare').setAttribute('aria-pressed', comparing);
+  $('compare').querySelector('span').textContent = comparing ? 'Show edits' : 'Original';
+  $('compare').setAttribute('aria-label', comparing ? 'Show edits' : 'Show original demo');
+  $('beforeTag').hidden = !comparing;
+  render();
+}
+function stopComparing() {
+  if (comparing) compare(false);
+}
+$('compare').onclick = () => {
+  if (!busy && !drag && src.demo) compare(!comparing);
+};
+function stepFrame(direction) {
+  if (!src.duration || busy || live || drag) return;
+  pause();
+  seek(time + direction / Number($('rate').value));
+}
+$('stepBack').onclick = () => stepFrame(-1);
+$('stepNext').onclick = () => stepFrame(1);
+$('speed').onchange = () => {
+  if (playing) {
+    pause();
+    play();
+  }
+};
+const dimensions = ['x', 'y', 'w', 'h'];
+const fieldFor = (axis) => $('box' + axis.toUpperCase());
+function syncNumbers(m) {
+  for (const axis of dimensions) {
+    const field = fieldFor(axis);
+    const length = axis === 'x' || axis === 'w' ? view.width : view.height;
+    if (field !== document.activeElement || playing) field.value = Math.round(m[axis] * length);
+    field.max = length;
+    field.disabled = !!m.locked;
+  }
+  $('canvasSize').textContent = 'Editor pixels · ' + view.width + ' × ' + view.height;
+}
+function syncTools() {
+  const mask = masks[selected];
+  const locked = !!mask?.locked;
+  $('tools').hidden = !mask;
+  $('coords').hidden = !mask || $('adjust').getAttribute('aria-expanded') !== 'true';
+  $('lockMask').replaceChildren(icon(locked ? 'unlock' : 'lock'), locked ? 'Unlock' : 'Lock');
+  $('lockMask').setAttribute('aria-pressed', locked);
+  $('power').hidden = !cosmetic(mask);
+  $('strength').disabled = locked;
+  $('strength').value = $('powerValue').value = mask?.strength ?? 48;
+  for (const button of buttons('styles')) button.disabled = locked;
+  const soft = masks.some(cosmetic);
+  $('caution').hidden = !soft && !src.softBaked;
+  $('risk').textContent = src.softBaked
+    ? 'This recording contains blur or mosaic. Cover sensitive areas with ink.'
+    : 'Blur and mosaic can leave details recognizable.';
+  $('solidify').hidden = !soft || !!live?.movie;
+  $('solidify').disabled = !masks.some((m) => cosmetic(m) && !m.locked);
+  $('solidify').title = 'Convert unlocked effects to opaque Ink';
+  if (soft && $('solidify').disabled)
+    $('risk').textContent = 'Unlock blur or mosaic layers to convert them to ink.';
+  if (mask && !$('coords').hidden) syncNumbers(posed(mask, time));
+}
+$('adjust').onclick = () => {
+  pause();
+  $('adjust').setAttribute('aria-expanded', String($('coords').hidden));
+  syncTools();
+};
+for (const axis of dimensions) {
+  const field = fieldFor(axis);
+  field.onfocus = pause;
+  field.onchange = () => {
+    const m = masks[selected];
+    if (!m || m.locked || live?.movie || busy || drag) return;
+    const box = exactBox(posed(m, time), axis, field.value, view.width, view.height);
+    remember();
+    masks[selected] = reposition(m, box, time);
+    field.value = Math.round(box[axis] * (axis === 'x' || axis === 'w' ? view.width : view.height));
+    refresh();
+  };
+}
+$('lockMask').onclick = () => {
+  if (!masks[selected] || live?.movie || busy || drag) return;
+  pause();
+  remember();
+  masks[selected].locked = !masks[selected].locked;
+  refresh();
+};
+$('duplicate').onclick = () => {
+  if (!masks[selected] || live?.movie || busy || drag) return;
+  pause();
+  remember();
+  const copy = duplicateMask(
+    masks[selected],
+    masks[selected].name.slice(0, 30) + ' copy ' + ++serial,
+  );
+  delete copy.demoPlate;
+  masks.push(copy);
+  selected = masks.length - 1;
+  refresh();
+  $('layers').scrollTop = $('layers').scrollHeight;
+};
+$('solidify').onclick = () => {
+  if (live?.movie || busy || drag) return;
+  pause();
+  remember();
+  for (const m of masks) if (cosmetic(m) && !m.locked) m.style = 'ink';
+  if (masks.some(cosmetic)) toast('Locked masks kept their original effects.');
+  refresh();
+};
+let strengthStart = null;
+$('strength').oninput = () => {
+  const mask = masks[selected];
+  if (!cosmetic(mask) || mask.locked || live?.movie || busy || drag) return;
+  pause();
+  stopComparing();
+  if (!strengthStart || strengthStart.mask !== mask) strengthStart = { mask, before: snapshot() };
+  mask.strength = +$('strength').value;
+  $('powerValue').value = mask.strength;
+  render();
+};
+$('strength').onchange = () => {
+  if (strengthStart && strengthStart.mask === masks[selected]) {
+    remember(strengthStart.before);
+    filmstrip();
+  }
+  strengthStart = null;
+};
+// The canvas keeps its working resolution. Only the preview surface scales.
+let naturalWidth = '100%';
+function resetZoom() {
+  if ($('stage').classList.contains('zoomed')) $('surface').style.width = naturalWidth;
+  $('zoom').value = '1';
+  $('stage').classList.remove('zoomed');
+  $('stage').style.height = '';
+  $('stage').scrollTo(0, 0);
+}
+function updateZoom() {
+  const stage = $('stage'),
+    surface = $('surface');
+  const factor = +$('zoom').value;
+  if (factor === 1) {
+    resetZoom();
+    return;
+  }
+  if (!stage.classList.contains('zoomed')) naturalWidth = surface.style.width;
+  stage.classList.remove('zoomed');
+  stage.style.height = '';
+  surface.style.width = naturalWidth;
+  const { width, height } = surface.getBoundingClientRect();
+  stage.style.height = height + 'px';
+  stage.classList.add('zoomed');
+  surface.style.width = width * factor + 'px';
+  const focus = posed(masks[selected], time) || { x: 0.5, y: 0.5, w: 0, h: 0 };
+  stage.scrollLeft = (focus.x + focus.w / 2) * surface.offsetWidth - stage.clientWidth / 2;
+  stage.scrollTop = (focus.y + focus.h / 2) * surface.offsetHeight - stage.clientHeight / 2;
+}
+$('zoom').onchange = () => {
+  pause();
+  updateZoom();
+};
+new ResizeObserver(() => {
+  if (+$('zoom').value > 1) updateZoom();
+}).observe(document.querySelector('.editor'));
+function openCar(autoplay = true) {
+  setSource({
+    demo: 'car',
+    scene: coastScene,
+    initial: [{ ...plateExample(), demoPlate: true }],
+    name: 'coastal-drive.webm',
+    w: 1440,
+    h: 810,
+    duration: 6,
+  });
+  if (autoplay && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  else seek(3);
+}
+$('carDemo').onclick = () => {
+  if (replaceOK()) openCar();
+};
+const sampleLinks = {
+  '#terminal': 'terminalDemo',
+  '#screenshot': 'imageDemo',
+  '#badge': 'motionDemo',
+};
+function startStudio() {
+  // The fragment is a fixed sample selector. It is never interpreted as input.
+  if (sampleLinks[location.hash]) {
+    demo();
+    $(sampleLinks[location.hash]).click();
+  } else openCar();
+}
+startStudio();
 })();

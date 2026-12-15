@@ -1,5 +1,14 @@
 const $ = (id) => document.getElementById(id);
 const icons = {
+  zoom: 'M16 9A7 7 0 1 1 2 9a7 7 0 1 1 14 0M14 14l7 7M9 6v6M6 9h6',
+  eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  car: 'M3 18V11L6 5H18L21 11V18H3 M3 11H21M6 14H8M16 14H18M5 18V20M19 18V20',
+  warn: 'M12 3L22 21H2L12 3ZM12 9V14M12 17H12.1',
+  stepBack: 'M17 5L8 12L17 19Z M6 5V19',
+  stepNext: 'M7 5L16 12L7 19Z M18 5V19',
+  copy: 'M9 9H21V21H9ZM15 6V3H3V15H6',
+  sliders: 'M3 7H9M13 7H21M3 17H13M17 17H21M9 4H13V10H9ZM13 14H17V20H13Z',
+  unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0M12 15v2',
   scan: 'M3 8V4h5M16 4h5v4M21 16v4h-5M8 20H3v-4M3 12h18',
   text: 'M4 4h16v4M12 4v16M8 20h8M4 8V4',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 15v2',
@@ -98,13 +107,15 @@ function render() {
     ctx.fillRect(0, 0, view.width, view.height);
     ctx.drawImage(src.el, 0, 0, view.width, view.height);
   }
-  cover(ctx, activeMasks(time));
+  if (!comparing || !src.demo) cover(ctx, activeMasks(time));
   outline();
 }
 function outline() {
   const m = posed(masks[selected], time),
     s = $('selection');
-  s.hidden = !m || playing || !!live?.movie;
+  s.hidden = !m || playing || !!live?.movie || comparing;
+  s.classList.toggle('locked', !!m?.locked);
+  if (m && !$('coords').hidden) syncNumbers(m);
   if (m)
     Object.assign(s.style, { left: pct(m.x), top: pct(m.y), width: pct(m.w), height: pct(m.h) });
 }
@@ -182,13 +193,15 @@ function play() {
     pause();
     return;
   }
-  if (!src.duration || busy) return;
+  if (!src.duration || busy || drag) return;
   if (time >= to - 0.015) seek(from);
   playing = true;
   outline();
   $('play').replaceChildren(icon('pause'));
   $('play').ariaLabel = 'Pause';
-  const begin = performance.now() - time * 1000;
+  const speed = +$('speed').value;
+  if (src.video) src.video.playbackRate = speed;
+  const begin = performance.now() - (time * 1000) / speed;
   if (src.video)
     src.video.play().catch(() => {
       pause();
@@ -196,7 +209,10 @@ function play() {
     });
   function tick() {
     if (!playing) return;
-    time = Math.min(to, src.video ? src.video.currentTime : (performance.now() - begin) / 1e3);
+    time = Math.min(
+      to,
+      src.video ? src.video.currentTime : ((performance.now() - begin) * speed) / 1e3,
+    );
     if (time >= to - 0.001 || src.video?.ended) {
       pause();
       seek(to);
@@ -255,6 +271,7 @@ function snapshot() {
   return { masks: structuredClone(masks), selected, style };
 }
 function remember(before = snapshot()) {
+  stopComparing();
   history.push(before);
   if (history.length > 80) history.shift();
   future = [];
@@ -281,7 +298,13 @@ function updateKeys() {
     $('dots')._keys = null;
     return;
   }
-  $('track').disabled = to - time < 0.04;
+  const retrack = !!mask.demoPlate && src.demo === 'car' && from === 0 && to === src.duration;
+  $('track').textContent = retrack ? 'Re-track' : 'Track forward';
+  $('track').title = retrack
+    ? 'Run the tracker on the original sample from the start'
+    : 'Follow this mask to the next keyframe or trim end';
+  $('track').disabled = !!mask.locked || (!retrack && to - time < 0.04);
+  $('freeze').disabled = $('pin').disabled = !!mask.locked;
   const keys = mask.keys || noKeys;
   const ms = milliseconds(time);
   $('dots').classList.toggle('dense', keys.length > 24);
@@ -320,7 +343,7 @@ $('prevKey').onclick = () => jumpKey(-1);
 $('nextKey').onclick = () => jumpKey(1);
 $('pin').onclick = () => {
   const mask = masks[selected];
-  if (!mask || !src.duration || drag || busy) return;
+  if (!mask || mask.locked || !src.duration || drag || busy) return;
   pause();
   remember();
   masks[selected] = mask.keys?.some((k) => k.ms === milliseconds(time))
@@ -329,28 +352,31 @@ $('pin').onclick = () => {
   refresh();
 };
 $('freeze').onclick = () => {
-  if (!masks[selected]?.keys || drag || busy) return;
+  if (!masks[selected]?.keys || masks[selected].locked || drag || busy) return;
   pause();
   remember();
   masks[selected] = fixedAt(masks[selected], time);
   refresh();
 };
 function pick(i) {
+  stopComparing();
   selected = i;
   updateKeys();
   if (masks[i]) style = masks[i].style;
+  syncTools();
   outline();
   [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
   buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
 }
 function remove(i) {
-  if (!masks[i] || live?.movie) return;
+  if (!masks[i] || masks[i].locked || live?.movie) return;
   remember();
   masks.splice(i, 1);
   selected = Math.min(i, masks.length - 1);
   refresh();
 }
 function rename(i) {
+  if (masks[i]?.locked || live?.movie) return;
   const name = prompt('Mask name', masks[i].name)?.trim().slice(0, 40);
   if (name) {
     remember();
@@ -369,6 +395,8 @@ function refresh() {
     label.textContent = m.name;
     const tile = document.createElement('i');
     tile.className = 'tile ' + m.style;
+    tile.title = m.style;
+    if (m.locked) tile.append(icon('lock'));
     const select = document.createElement('button');
     select.className = 'plain';
     select.append(tile, label);
@@ -383,6 +411,7 @@ function refresh() {
       b.className = 'plain square';
       b.title = (action === 'edit' ? 'Rename ' : 'Delete ') + m.name;
       b.ariaLabel = b.title;
+      b.disabled = !!m.locked;
       b.append(icon(action));
       b.onclick = () => (action === 'edit' ? rename(i) : remove(i));
       row.append(b);
@@ -395,7 +424,9 @@ function refresh() {
 }
 for (const b of buttons('styles'))
   b.onclick = () => {
+    if (masks[selected]?.locked || live?.movie) return;
     const s = b.dataset.value;
+    pause();
     if (masks[selected]) {
       remember();
       masks[selected].style = s;
@@ -404,7 +435,7 @@ for (const b of buttons('styles'))
     refresh();
   };
 function newMask(box) {
-  masks.push({ ...box, style, name: 'Mask ' + ++serial });
+  masks.push({ ...box, style, strength: 48, name: 'Mask ' + ++serial });
   selected = masks.length - 1;
 }
 $('add').onclick = () => {
@@ -422,7 +453,7 @@ function point(e) {
 function hit(p) {
   const m = posed(masks[selected], time),
     r = view.getBoundingClientRect();
-  if (m)
+  if (m && !m.locked)
     for (const u of [0, 1])
       for (const v of [0, 1]) {
         if (
@@ -439,14 +470,20 @@ function hit(p) {
     const m = posed(mask, time);
     return p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h;
   });
-  return { i, cursor: i < 0 ? 'crosshair' : 'move' };
+  return { i, cursor: i < 0 ? 'crosshair' : masks[i].locked ? 'not-allowed' : 'move' };
 }
 view.onpointerdown = (e) => {
   if (drag || live?.movie || e.button !== 0 || busy) return;
   pause();
-  view.setPointerCapture(e.pointerId);
+  stopComparing();
   const p = point(e),
     { i, anchor } = hit(p);
+  if (masks[i]?.locked) {
+    pick(i);
+    toast('Unlock this mask to edit it.');
+    return;
+  }
+  view.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, p, i, anchor, before: snapshot() };
   pick(i);
 };
@@ -490,6 +527,16 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || busy || live?.movie || drag) return;
   if (e.key === 'Escape') document.body.classList.remove('wide');
   if (e.target.matches('input,select')) return;
+  if ((e.key === ',' || e.key === '.') && src.duration && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    stepFrame(e.key === ',' ? -1 : 1);
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd' && masks[selected] && !e.shiftKey) {
+    e.preventDefault();
+    $('duplicate').click();
+    return;
+  }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     $(e.shiftKey ? 'redo' : 'undo').click();
@@ -499,7 +546,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     play();
   }
-  if (!masks[selected]) return;
+  if (!masks[selected] || masks[selected].locked) return;
   if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
     remove(selected);
@@ -579,6 +626,8 @@ async function loadThumbs(source) {
 }
 function setSource(next) {
   pause();
+  resetZoom();
+  strengthStart = null;
   if (src) {
     if (src.video) {
       src.video.onseeked = null;
@@ -591,6 +640,13 @@ function setSource(next) {
     }
     if (src.url) URL.revokeObjectURL(src.url);
   }
+  stopComparing();
+  $('speed').value = '1';
+  $('coords').hidden = true;
+  $('adjust').setAttribute('aria-expanded', 'false');
+  $('compare').hidden = !next.demo;
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
   src = next;
   thumbnails = [];
   history = [];
@@ -661,9 +717,13 @@ function replaceOK() {
   );
 }
 $('example').onclick = () => {
+  if (!src.demo) {
+    if (replaceOK()) openCar();
+  } else $(src.demo + 'Demo').click();
+};
+$('terminalDemo').onclick = () => {
   if (replaceOK()) demo();
 };
-$('terminalDemo').onclick = $('example').onclick;
 $('motionDemo').onclick = () => {
   if (replaceOK())
     setSource({
@@ -687,7 +747,7 @@ $('imageDemo').onclick = () => {
       duration: 0,
     });
 };
-async function ingest(file, sealed = false) {
+async function ingest(file, sealed = false, softBaked = false) {
   if (!file || (!sealed && !replaceOK())) return;
   pause();
   busy = true;
@@ -723,6 +783,7 @@ async function ingest(file, sealed = false) {
         h: v.videoHeight,
         duration: v.duration,
         sealed,
+        softBaked,
       });
       if (sealed) toast('Recording ready. Original masks are baked in. Add more or trim the clip.');
     }
@@ -823,17 +884,21 @@ function syncLive() {
   $('discard').hidden = recording;
   $('timer').textContent = 'Live preview';
   $('hint').textContent =
-    src.demo === 'motion'
-      ? 'Track the badge from the start, then play the clip.'
-      : !$('scan').hidden
-        ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
-        : recording
-          ? 'Masks are locked until recording stops.'
-          : active
-            ? 'Cover private areas before starting. Keep the window layout fixed.'
-            : 'Drag on the preview to cover private details.';
-  for (const id of ['add', 'styles', 'layers']) $(id).inert = recording;
+    src.demo === 'car'
+      ? 'Compare the plate with Original or try Re-track.'
+      : src.demo === 'motion'
+        ? 'Track the badge from the start, then play the clip.'
+        : !$('scan').hidden
+          ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
+          : recording
+            ? 'Masks are locked until recording stops.'
+            : active
+              ? 'Cover private areas before starting. Keep the window layout fixed.'
+              : 'Drag on the preview to cover private details.';
+  for (const id of ['add', 'styles', 'layers', 'power', 'tools', 'coords', 'solidify'])
+    $(id).inert = recording;
   $('add').disabled = recording;
+  syncTools();
   syncHistory();
   outline();
 }
@@ -860,7 +925,7 @@ async function finishLive(warning = '') {
     const duration = Math.min(60, Math.max(0.1, (performance.now() - session.begin) / 1000));
     const blob = await session.movie.finish(duration);
     demo();
-    await ingest(blob, true);
+    await ingest(blob, true, session.softBaked);
     if (warning) toast(warning);
   } catch (e) {
     demo();
@@ -967,10 +1032,18 @@ $('start').onclick = () => {
     finishLive();
     return;
   }
+  if (
+    masks.some(cosmetic) &&
+    !confirm(
+      'Blur and mosaic can leave details recognizable. They will be fixed in the recording. Start recording with these effects?',
+    )
+  )
+    return;
   if (!masks.length && !confirm('No masks are set. Record the visible window without covers?'))
     return;
   try {
     render();
+    live.softBaked = masks.some(cosmetic);
     live.movie = new Movie(view.width, view.height, 30);
     live.begin = performance.now();
     live.last = 0;
@@ -1044,7 +1117,10 @@ async function encode(task, edge, rate, limit) {
       const atFrame = activeMasks(from + frame.time);
       cover(ctx, atFrame);
       p.drawImage(view, 0, 0, w, h);
-      cover(p, atFrame);
+      coverOpaque(
+        p,
+        atFrame.filter((m) => !cosmetic(m)),
+      );
       if (gif) {
         gif.add(p.getImageData(0, 0, w, h).data, frame.delay);
         if (gif.length + 1 >= limit) return null;
@@ -1065,7 +1141,20 @@ async function encode(task, edge, rate, limit) {
     movie?.close();
   }
 }
+let clipboardPNG = null;
+$('copyImage').onclick = async () => {
+  const png = clipboardPNG;
+  if (!png) return;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    if (png === clipboardPNG) $('status').textContent = 'Edited PNG copied.';
+  } catch {
+    if (png === clipboardPNG) $('status').textContent = 'Clipboard unavailable. Use Save file.';
+  }
+};
 function clearResult() {
+  clipboardPNG = null;
+  $('copyImage').hidden = true;
   const media = $('output').querySelector('video');
   if (media) {
     media.pause();
@@ -1094,6 +1183,7 @@ $('result').oncancel = (e) => {
 $('export').onclick = async () => {
   if (live || busy || drag) return;
   pause();
+  stopComparing();
   const limit = format === 'gif' && $('budget').checked ? 10000000 : Infinity;
   const max = format === 'gif' ? 30 : 120;
   if (format !== 'png' && to - from > max + 0.0001) {
@@ -1127,6 +1217,10 @@ $('export').onclick = async () => {
       preview.alt = 'Export preview';
       preview.src = outputURL;
       $('output').append(preview);
+      if (format === 'png' && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+        clipboardPNG = blob;
+        $('copyImage').hidden = false;
+      }
       $('save').href = outputURL;
       $('save').download = 'masktake.' + format;
       $('save').hidden = false;
@@ -1142,7 +1236,11 @@ $('export').onclick = async () => {
         'Check the ' +
         (format === 'png' ? 'image' : 'entire clip') +
         ' before sharing. ' +
-        (!masks.length && !src.sealed ? 'No masks applied.' : '');
+        (masks.some(cosmetic) || src.softBaked
+          ? 'Blur and mosaic can leave details recognizable. Use opaque masks for sensitive information.'
+          : !masks.length && !src.sealed
+            ? 'No masks applied.'
+            : '');
       break;
     }
     if (!outputURL && !task.cancelled)

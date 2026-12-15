@@ -12,7 +12,7 @@ This optional Manifest V3 extension opens the offline editor and adds temporary 
 
 ## Editor tools
 
-The GitHub release includes a local English OCR worker and an image patch tracker. In the editor, select Screenshot and Scan text to see three editable examples. Select Moving badge and Track forward to see tracking. The editor can miss sensitive fields. Check every result.
+The GitHub release includes a local English OCR worker and an image patch tracker. The moving car sample opens with an adjustable blur. Use Re-track to follow the plate from the first frame. Choose an opaque mask for private information. In the editor, select Screenshot and Scan text to see three editable examples. Select Moving badge and Track forward to see tracking. The editor can miss sensitive fields. Check every result.
 
 ## What it covers
 

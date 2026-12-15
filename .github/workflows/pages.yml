@@ -23,6 +23,11 @@ jobs:
       - run: npm run check
       - run: npm ci --prefix tools/ocr --ignore-scripts --no-audit --no-fund
       - run: npm run package
+      - name: Render the sample animation and check the effects
+        run: |
+          npm ci --prefix tests/integration --ignore-scripts --no-audit --no-fund
+          node tests/integration/node_modules/playwright/cli.js install chromium --only-shell
+          node tests/integration/studio.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

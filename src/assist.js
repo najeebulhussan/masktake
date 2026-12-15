@@ -93,7 +93,12 @@ $('scan').onclick = () => {
       const fresh = boxes.filter(
         (b) =>
           !masks.some(
-            (m) => m.x <= b.x && m.y <= b.y && m.x + m.w >= b.x + b.w && m.y + m.h >= b.y + b.h,
+            (m) =>
+              !cosmetic(m) &&
+              m.x <= b.x &&
+              m.y <= b.y &&
+              m.x + m.w >= b.x + b.w &&
+              m.y + m.h >= b.y + b.h,
           ),
       );
       if (fresh.length) {
@@ -101,6 +106,7 @@ $('scan').onclick = () => {
         const first = masks.length;
         for (const { kind, ...box } of fresh) {
           newMask(box);
+          if (cosmetic(masks[selected])) masks[selected].style = 'stripe';
           masks[selected].name = labels[kind] + ' · ' + serial;
         }
         selected = first;
@@ -127,8 +133,10 @@ function luminance(ctx) {
   return mono;
 }
 async function trackMask(signal) {
-  const mask = masks[selected];
-  const begin = milliseconds(time);
+  const original = masks[selected];
+  const retrack = original.demoPlate && src.demo === 'car' && from === 0 && to === src.duration;
+  const mask = retrack ? { ...original, ...plateAt(0), keys: [] } : original;
+  const begin = retrack ? 0 : milliseconds(time);
   const nextKey = mask.keys?.find((k) => k.ms > begin);
   const end = Math.min(milliseconds(to), nextKey?.ms ?? Infinity, begin + 30000);
   if (end - begin < 40) throw Error('Move earlier in the clip or choose a longer gap.');
@@ -149,7 +157,7 @@ async function trackMask(signal) {
   }
   try {
     if (copy) await ready(copy, 'loadeddata', () => (copy.src = src.url));
-    const initial = boundsOf(posed(mask, time));
+    const initial = boundsOf(posed(mask, begin / 1000));
     const seed = seedTracker(await read(begin), width, height, initial);
     if (!seed) throw Error('Select a larger area with distinct edges or use manual keyframes.');
     const points = [{ ms: begin, ...initial }];
@@ -170,6 +178,7 @@ async function trackMask(signal) {
     signal.throwIfAborted();
     if (points.length < 2)
       throw Error('No reliable match. Try a distinct object with some padding.');
+    if (retrack && lost) throw Error('Lost the plate. Kept the previous path.');
     const rest = (mask.keys || []).filter((k) => k.ms !== begin);
     remember();
     masks[selected] = { ...mask, keys: [...rest, ...points].sort((a, b) => a.ms - b.ms) };
@@ -183,6 +192,7 @@ async function trackMask(signal) {
         '. Correct the path here and check the remaining clip.'
       );
     }
+    if (retrack) seek(0);
     return 'Added ' + points.length + ' points. Play the clip and correct any missed frames.';
   } finally {
     if (copy) {
@@ -192,11 +202,11 @@ async function trackMask(signal) {
   }
 }
 $('track').onclick = () => {
-  if (masks[selected] && src.duration)
+  stopComparing();
+  if (masks[selected] && !masks[selected].locked && src.duration)
     analyze(
       'Tracking forward',
       'Following the selected area up to the next keyframe, trim end or 30 seconds.',
       trackMask,
     );
 };
-demo();
