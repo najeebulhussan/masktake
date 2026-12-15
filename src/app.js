@@ -952,7 +952,17 @@ async function readScreen(session) {
           busy = false;
         }
         if (frame.displayWidth !== src.w || frame.displayHeight !== src.h) {
-          finishLive('Capture stopped because the frame dimensions changed. Review the clip.');
+          finishLive(
+            'Capture stopped because the frame changed from ' +
+              src.w +
+              ' × ' +
+              src.h +
+              ' to ' +
+              frame.displayWidth +
+              ' × ' +
+              frame.displayHeight +
+              '. Review the clip before sharing.',
+          );
           return;
         }
         const raw = session.raw;

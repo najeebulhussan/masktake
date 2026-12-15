@@ -88,6 +88,7 @@ async function verifyExtension(context, site) {
   return editor;
 }
 async function verifyRecording(editor, scale, kind) {
+  editor.on('pageerror', (err) => console.error('Editor exception', err.message.slice(0, 180)));
   await editor.bringToFront();
   await editor.locator('#capture').click();
   try {
@@ -115,7 +116,13 @@ async function verifyRecording(editor, scale, kind) {
     null,
     { timeout: 4000 },
   );
+  const state = () =>
+    editor.evaluate(() =>
+      ['start', 'timer', 'size', 'toast'].map((id) => document.getElementById(id).textContent),
+    );
+  assert.ok(await editor.locator('#add').isDisabled(), 'lock immediately on start');
   await delay(1600);
+  console.log('Recording status', await state());
   assert.ok(await editor.locator('#add').isDisabled(), 'editor must lock masks during recording');
   await editor.locator('#start').click();
   await editor.waitForFunction(() =>
