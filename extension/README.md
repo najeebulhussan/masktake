@@ -1,12 +1,12 @@
 # Masktake for Chrome
 
-This optional Manifest V3 extension opens the offline editor and adds temporary visual covers to the current web page. It is an unpacked preview for testing. No Chrome Web Store submission is required to try it locally.
+This optional Manifest V3 extension opens the offline editor and adds temporary visual covers to the current web page. It is distributed as an unpacked extension. The standalone HTML editor also works without it.
 
 ## Try it
 
-1. Extract the archive. In Chrome, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**.
+1. Download [Masktake-Chrome.zip](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake-Chrome.zip) and extract it. In Chrome, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**.
 2. Select the directory containing `manifest.json`. In a source checkout this is the `extension` directory. Keep the extracted files in place.
-3. On a regular HTTP or HTTPS page with fictional test data, click **Masktake** in the extensions menu and select **Mask this tab**.
+3. On a regular HTTP or HTTPS page with fictional test data, open **Masktake** from the extensions menu or press **Alt + Shift + M** and select **Mask this tab**.
 4. Check the result, scroll and verify it again before you capture. Select **Open Masktake editor** to open the recorder. Choose the original tab as your source.
 5. Click **Remove page masks** on the original tab or reload that page to remove its covers. To uninstall, use **Remove** in the extensions manager.
 

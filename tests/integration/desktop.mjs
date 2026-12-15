@@ -37,6 +37,10 @@ async function popupAction(page) {
   await delay(350);
   key('alt+shift+m');
   await delay(700);
+  console.log(
+    'Popup focus',
+    execFileSync('xdotool', ['getwindowfocus', 'getwindowname'], { encoding: 'utf8' }).trim(),
+  );
   key('Return');
   await delay(450);
   key('Escape');
@@ -47,6 +51,9 @@ async function coveredRatio(page) {
   for (let i = 0; i < data.length; i += 4) {
     if (data[i] === 21 && data[i + 1] === 21 && data[i + 2] === 34) covered++;
   }
+  console.log('Center color', [
+    ...data.slice(Math.floor(data.length / 8) * 4, Math.floor(data.length / 8) * 4 + 3),
+  ]);
   return (covered * 4) / data.length;
 }
 async function expectCover(page, enabled, label) {
@@ -167,6 +174,11 @@ async function run(scale, kind) {
     headless: false,
     channel: 'chromium',
     viewport: null,
+    ignoreDefaultArgs: [
+      '--disable-extensions',
+      '--disable-component-extensions-with-background-pages',
+      '--disable-infobars',
+    ],
     args: [
       '--disable-extensions-except=' + extension,
       '--load-extension=' + extension,
@@ -178,6 +190,18 @@ async function run(scale, kind) {
   context.setDefaultTimeout(15000);
   try {
     const main = context.pages()[0];
+    if (kind === 'tab') {
+      await main.goto('chrome://extensions/shortcuts');
+      await main.getByText('Masktake', { exact: true }).first().waitFor({ timeout: 5000 });
+      console.log(
+        'PASS extension loaded',
+        await main
+          .locator('body')
+          .ariaSnapshot()
+          .then((s) => s.slice(-600)),
+      );
+      await main.goto('about:blank');
+    }
     const site =
       kind === 'window'
         ? await (async () => {
@@ -189,7 +213,8 @@ async function run(scale, kind) {
             return opened;
           })()
         : await context.newPage();
-    await site.goto(url);
+    if (kind === 'tab') await site.goto(url);
+    else await site.waitForURL(url + '/');
     await site.waitForSelector('#address');
     console.log('Testing', kind, 'DPR', await site.evaluate(() => devicePixelRatio));
     if (kind === 'tab') {
@@ -231,7 +256,7 @@ try {
     try {
       await run(scale, kind);
     } catch (error) {
-      console.error(error);
+      console.error(error.message.slice(0, 800));
       process.exitCode = 1;
     }
   }
