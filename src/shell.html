@@ -13,6 +13,7 @@
   <div class="local"><i data-icon="lock"></i> Local only</div>
   <div class="spacer"></div>
   <button id="help" class="plain" aria-label="Guide"><i data-icon="help"></i><span>Guide</span></button>
+  <button id="log" title="Redact a text excerpt" aria-label="Redact text"><i data-icon="text"></i><span>Text</span></button>
   <button id="open"><i data-icon="folder"></i>Import<span class="desktop"> file</span></button>
   <button id="capture" class="dark"><i data-icon="record"></i>Record<span class="desktop"> screen</span></button>
   <input type="file" id="file" accept="video/*,image/jpeg,image/png,image/webp" hidden>
@@ -46,7 +47,7 @@
     <div id="timeline">
       <div class="ticks" id="ticks"></div>
       <div class="strip"><canvas id="strip" width="1344" height="72"></canvas></div>
-      <div id="range"></div><div id="needle"></div>
+      <div id="range"></div><div id="dots" aria-hidden="true"></div><div id="needle"></div>
       <input id="scrub" type="range" min="0" max="6" step="0.01" value="2" aria-label="Playhead">
       <button id="left" aria-label="Trim start" title="Trim start. Drag or use arrow keys."></button>
       <button id="right" aria-label="Trim end" title="Trim end. Drag or use arrow keys."></button>
@@ -62,6 +63,18 @@
     </div>
     <p class="hint" id="hint">Drag on the preview to cover private details.</p>
     <div id="layers"></div>
+    <div id="motion" hidden>
+      <div class="row"><strong>Motion</strong><span class="spacer"></span>
+        <button class="mini" id="pin">Set keyframe</button>
+      </div>
+      <div class="row" id="keyTools" hidden>
+        <button class="square plain" id="prevKey" aria-label="Previous keyframe" title="Previous keyframe"><i data-icon="back"></i></button>
+        <span id="keyCount"></span>
+        <button class="square plain" id="nextKey" aria-label="Next keyframe" title="Next keyframe"><i data-icon="next"></i></button>
+        <span class="spacer"></span><button id="freeze" class="plain" title="Remove motion and keep the current position">Make fixed</button>
+      </div>
+      <p id="keyHint" hidden>Seek, then move or resize this mask to add a keyframe.</p>
+    </div>
     <div class="legend">Mask style</div>
     <div class="switch" id="styles">
       <button data-value="ink"><i class="tile ink"></i>Ink</button>
@@ -80,16 +93,26 @@
     </div>
     <label id="budgetBox" class="row"><i data-icon="github"></i>Fit under 10 MB<span class="spacer"></span><input id="budget" type="checkbox" checked></label>
     <button id="export" class="primary"><i data-icon="download"></i><span id="exportText">Export GIF</span></button>
-    <p class="footnote" id="note">Masks stay fixed. Review moving content.</p>
+    <p class="footnote" id="note">Review moving details throughout the clip.</p>
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i>Reload demo</button><span class="spacer"></span><span>Masktake v0.1.0</span></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i>Reload demo</button><span class="spacer"></span><span>Masktake v0.2.0</span></footer>
+<dialog id="excerpt">
+  <h2>Redact text</h2>
+  <p>Paste a short log or message. Common emails, IPv4 addresses and long numbers are replaced locally before drawing the image.</p>
+  <label for="rawText">Original text</label>
+  <textarea id="rawText" rows="5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Paste plain text here"></textarea>
+  <div class="row"><strong>Result</strong><span class="spacer"></span><span id="matches" role="status"></span></div>
+  <pre id="cleanText" dir="auto"></pre>
+  <p class="hint">Check the result for missed details. Names, keys and other private information may remain.</p>
+  <div class="row"><button id="cancelText">Cancel</button><button id="useText" class="primary" disabled>Create image</button></div>
+</dialog>
 <dialog id="guide">
   <h2>Make a private clip</h2>
   <p><b>1. Choose a source</b><br>Import a video or a still PNG, JPEG or WebP screenshot, paste an image or select <b>Record screen</b> in desktop Chrome or Edge. Choose the target window or tab, then return here.</p>
   <p><b>2. Cover what matters</b><br>Drag over private details. Move a mask or drag its corners to resize it. Double-click a mask name to rename it. Live masks are locked into the recording when you start.</p>
-  <p><b>3. Check the whole clip</b><br>Masks cover fixed areas. Scrolling or moving a window can expose content. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
+  <p><b>3. Check the whole clip</b><br>For a moving mask, select it and choose <b>Set keyframe</b>. Seek to a later time, then move or resize the mask. It travels in a straight line between keyframes. Add more points at changes in direction. Live masks remain fixed while recording. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
   <p>Use Space to play, Delete to remove a selected mask, arrows to move it and Shift + arrows to resize it. Use Ctrl / ⌘ + Z to undo.</p>
   <p>Video is silent. Record up to 60 seconds. For GIFs, trim to 30 seconds or less. Your work stays in memory until you replace the clip or close this page.</p>
   <form method="dialog"><button class="primary">Got it</button></form>

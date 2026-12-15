@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; media-src blob:; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masktake — Private screen recorder</title>
+<style>* {
+  box-sizing: border-box;
+}
+:root {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  color: #191b20;
+  background: #f5f6f8;
+  --line: #dedfe5;
+  --muted: #676c78;
+  --accent: #b6f64e;
+  --ink: #191a20;
+}
+body {
+  margin: 0;
+  font-size: 14px;
+}
+[hidden] {
+  display: none !important;
+}
+header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+nav,
+main,
+footer {
+  margin: auto;
+  width: min(1280px, 93vw);
+}
+nav,
+.brand,
+.row,
+.bar,
+.meta,
+.playbar,
+.controls,
+.local,
+button,
+.primary,
+footer,
+#live,
+.layer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+nav {
+  height: 76px;
+}
+.brand {
+  font-size: 25px;
+  letter-spacing: -1.45px;
+  font-weight: 800;
+  gap: 6px;
+}
+.local {
+  margin-left: 15px;
+  border-left: 1px solid var(--line);
+  padding: 4px 20px;
+  color: #555965;
+  font-size: 13px;
+  gap: 6px;
+}
+.local svg,
+.meta svg {
+  width: 15px;
+}
+.spacer {
+  flex: 1;
+}
+button,
+a.primary,
+select {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 550;
+  justify-content: center;
+  cursor: pointer;
+  background: white;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid #d6d8df;
+  border-radius: 9px;
+  letter-spacing: -0.22px;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+button:not(:disabled):hover,
+select:hover {
+  background: #f3f4f6;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+button.plain {
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: #525763;
+}
+button.square {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  flex-shrink: 0;
+}
+button.dark {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+button.dark:not(:disabled):hover {
+  background: #393b46;
+}
+button.dark svg[data-name='record'] {
+  color: #c0f966;
+}
+button.mini {
+  height: 31px;
+  padding: 0 10px;
+  gap: 4px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+.primary,
+a.primary {
+  width: 100%;
+  height: 48px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #182008;
+  border: none;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.35px;
+}
+.primary:not(:disabled):hover,
+a.primary:hover {
+  background: #a7e542;
+  box-shadow: 0 3px 10px #7199272b;
+}
+:focus-visible {
+  outline: 3px solid #8060ff;
+  outline-offset: 2px;
+}
+.desktop {
+  margin-left: -9px;
+  white-space: pre;
+}
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 332px;
+  gap: 24px;
+  margin-top: 26px;
+  align-items: start;
+}
+.editor,
+.panel {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 2px 4px #23263105;
+}
+.editor {
+  min-width: 0;
+  overflow: hidden;
+}
+.bar {
+  height: 62px;
+  padding: 0 20px;
+  gap: 10px;
+}
+.bar strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.3px;
+  font-weight: 600;
+}
+#demoTag,
+output {
+  font-size: 12px;
+  background: #f0f1f5;
+  border-radius: 6px;
+  line-height: 22px;
+  padding: 0 8px;
+  color: #535865;
+  font-weight: 600;
+}
+.bar > svg {
+  color: #666b78;
+}
+.sep {
+  height: 20px;
+  border-right: 1px solid var(--line);
+}
+.stage {
+  position: relative;
+  background: #17161f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+#surface {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  line-height: 0;
+  user-select: none;
+}
+#view {
+  width: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+#selection {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid var(--accent);
+}
+#selection b {
+  width: 9px;
+  height: 9px;
+  background: white;
+  outline: 1.5px solid #72b300;
+  border-radius: 2px;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  top: 0;
+  left: 0;
+}
+#selection b:nth-child(even) {
+  left: 100%;
+}
+#selection b:nth-child(n + 3) {
+  top: 100%;
+}
+.playbar {
+  height: 69px;
+  justify-content: space-between;
+  padding: 0 21px;
+  position: relative;
+}
+.clock,
+#size,
+#timer,
+#duration {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.clock {
+  color: var(--muted);
+}
+#now {
+  color: var(--ink);
+  font-weight: 700;
+}
+.controls {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#play {
+  border-radius: 50%;
+  width: 39px;
+  height: 39px;
+}
+#resetTrim {
+  gap: 7px;
+  padding: 0 5px;
+}
+#timeline {
+  height: 71px;
+  margin: 0 30px 8px;
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.strip {
+  position: absolute;
+  top: 22px;
+  width: 100%;
+  height: 47px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #d9d9e3;
+}
+#strip {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#scrub {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  top: 0;
+  left: 0;
+  cursor: ew-resize;
+  margin: 0;
+}
+#timeline:has(#scrub:focus-visible) {
+  outline: 2px solid #8761ea;
+}
+#range {
+  position: absolute;
+  top: 21px;
+  height: 49px;
+  border: 2px solid var(--ink);
+  border-width: 2px 0;
+}
+#left,
+#right {
+  position: absolute;
+  width: 13px;
+  padding: 0;
+  height: 49px;
+  top: 21px;
+  cursor: ew-resize;
+  touch-action: none;
+  background: var(--ink);
+  border: none;
+  border-radius: 5px 0 0 5px;
+  transform: translateX(-78%);
+  z-index: 2;
+}
+#right {
+  border-radius: 0 5px 5px 0;
+  transform: translateX(-22%);
+}
+#left:after,
+#right:after {
+  content: '';
+  height: 15px;
+  width: 2px;
+  border-radius: 2px;
+  background: white;
+}
+#needle {
+  position: absolute;
+  top: 17px;
+  bottom: -4px;
+  width: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px #16192060;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 3;
+}
+#needle:before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -2px;
+  width: 13px;
+  height: 10px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+}
+.meta {
+  height: 46px;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 6px;
+  padding: 0 21px;
+}
+#size {
+  font-size: 12px;
+}
+#live {
+  padding: 19px 20px 0;
+}
+aside {
+  display: grid;
+  gap: 18px;
+}
+.panel {
+  padding: 22px;
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.65px;
+  font-weight: 680;
+  margin: 0;
+}
+.hint,
+.quiet,
+.footnote {
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 13px;
+  letter-spacing: -0.1px;
+}
+.hint {
+  margin: 10px 0 17px;
+}
+#layers {
+  display: grid;
+  gap: 6px;
+  max-height: 242px;
+  overflow: auto;
+}
+.layer {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px 5px;
+  gap: 1px;
+}
+.layer.sel {
+  background: #f6fce9;
+  border-color: #a6cf5d;
+}
+.layer button:first-child {
+  padding: 0 7px;
+  flex: 1;
+  justify-content: start;
+  min-width: 0;
+  color: var(--ink);
+  gap: 12px;
+}
+.layer button:first-child span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.layer button.plain:hover {
+  background: #14172009;
+}
+.layer button:first-child:focus-visible {
+  outline-offset: -2px;
+}
+.tile {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  flex: none;
+}
+.layer .tile {
+  width: 25px;
+  height: 23px;
+  border-radius: 5px;
+}
+.ink {
+  background: #101016;
+}
+.paper {
+  background: white;
+  border: 1px solid #bfc1c9;
+}
+.stripe {
+  background: repeating-linear-gradient(-45deg, #16171b 0 4px, #636574 4px 6px);
+}
+.legend,
+.fields label {
+  font-size: 13px;
+  font-weight: 550;
+  color: #555966;
+}
+.legend {
+  margin: 19px 0 9px;
+}
+.switch {
+  border-radius: 10px;
+  display: flex;
+  background: #f0f1f4;
+  padding: 4px;
+  gap: 1px;
+}
+.switch button {
+  padding: 0 2px;
+  flex: 1;
+  gap: 6px;
+  border-radius: 7px;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  color: #626673;
+  height: 35px;
+}
+.switch button[aria-pressed='true'] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 4px #191b2430;
+  font-weight: 650;
+}
+#formats {
+  margin: 18px 0;
+}
+.fields {
+  gap: 14px;
+}
+.fields label {
+  flex: 1;
+}
+select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0 10px;
+  color: var(--ink);
+  font-size: 14px;
+}
+#budgetBox {
+  font-size: 14px;
+  margin: 21px 0;
+  cursor: pointer;
+}
+#budget {
+  appearance: none;
+  margin: 0;
+  width: 36px;
+  height: 21px;
+  border-radius: 20px;
+  background: #bdbfca;
+  position: relative;
+  cursor: pointer;
+}
+#budget:checked {
+  background: #202327;
+}
+#budget:after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  background: white;
+  border-radius: 50%;
+}
+#budget:checked:after {
+  left: 18px;
+  background: var(--accent);
+}
+.footnote {
+  text-align: center;
+  font-size: 12px;
+  margin: 12px 0 0;
+}
+footer {
+  font-size: 12px;
+  margin-top: 12px;
+  margin-bottom: 18px;
+  color: var(--muted);
+}
+footer button.plain {
+  padding: 0;
+}
+dialog {
+  border: none;
+  border-radius: 16px;
+  padding: 26px;
+  max-height: 90vh;
+  color: inherit;
+  width: min(510px, 94vw);
+  box-shadow: 0 15px 60px #16172033;
+}
+dialog::backdrop {
+  background: #12131b99;
+  backdrop-filter: blur(5px);
+}
+dialog p {
+  line-height: 1.55;
+  color: #4a4f59;
+}
+dialog h2 {
+  font-size: 23px;
+}
+dialog .row button {
+  height: 48px;
+}
+#output > * {
+  width: 100%;
+  max-height: 43vh;
+  object-fit: contain;
+  background: #191923;
+  border-radius: 8px;
+}
+progress {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  accent-color: #8ac12e;
+}
+#toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1e2029;
+  color: white;
+  padding: 14px 22px;
+  border-radius: 12px;
+  line-height: 1.5;
+  box-shadow: 0 12px 24px #12121820;
+  max-width: min(93vw, 540px);
+  width: max-content;
+  z-index: 10;
+}
+.wide main {
+  display: block;
+  max-width: 1300px;
+}
+.wide aside {
+  display: none;
+}
+@media (min-width: 981px) and (max-height: 850px) {
+  nav {
+    height: 62px;
+  }
+  main {
+    margin-top: 16px;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+  main,
+  nav,
+  footer {
+    max-width: max(1050px, calc((100vh - 308px) * 1.777 + 328px));
+  }
+  .panel {
+    padding: 17px;
+  }
+  .bar {
+    height: 50px;
+  }
+  .playbar {
+    height: 54px;
+  }
+  .meta {
+    height: 35px;
+  }
+  .legend {
+    margin-top: 12px;
+  }
+  .hint {
+    margin: 6px 0 12px;
+  }
+  #formats {
+    margin: 12px 0;
+  }
+  #budgetBox {
+    margin: 15px 0;
+  }
+  aside {
+    gap: 14px;
+  }
+}
+@media (max-width: 980px) {
+  main {
+    grid-template-columns: 100%;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .panel {
+    padding: 18px;
+  }
+  .local {
+    display: none;
+  }
+}
+@media (max-width: 690px) {
+  nav {
+    height: 64px;
+    gap: 6px;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 2px;
+  }
+  .brand svg {
+    width: 29px;
+  }
+  .desktop,
+  #help span,
+  .bar > svg {
+    display: none;
+  }
+  nav button,
+  nav button.plain {
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 13px;
+    height: 36px;
+  }
+  .bar {
+    padding: 0 11px;
+    gap: 5px;
+    font-size: 13px;
+    height: 49px;
+  }
+  .bar .square {
+    width: 28px;
+  }
+  aside {
+    grid-template-columns: 100%;
+  }
+  .playbar {
+    height: 57px;
+    padding: 0 12px;
+  }
+  .clock,
+  #duration {
+    font-size: 11px;
+  }
+  .controls {
+    gap: 2px;
+  }
+  .meta {
+    padding: 0 14px;
+  }
+  .clock span:not(:first-child) {
+    display: none;
+  }
+  #timeline {
+    margin: 0 22px;
+  }
+  .editor,
+  .panel {
+    border-radius: 12px;
+  }
+  #live {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+}
+@media (max-width: 370px) {
+  #capture svg,
+  #open svg,
+  #demoTag {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+#layers,
+.layer {
+  min-width: 0;
+}
+#layers {
+  grid-template-columns: minmax(0, 1fr);
+}
+#layers:empty::after {
+  content: 'No masks yet';
+  color: var(--muted);
+  display: block;
+  padding: 13px;
+  border: 1px dashed #cdd0d8;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: center;
+}
+#layers[inert] button:not(:first-child) {
+  opacity: 0.35;
+}
+@media (max-width: 690px) {
+  .controls button {
+    min-width: 26px;
+  }
+  #resetTrim {
+    padding: 0;
+  }
+}
+#motion {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+}
+#keyTools {
+  font-size: 12px;
+  gap: 4px;
+  margin-top: 6px;
+}
+#keyTools button {
+  font-size: 12px;
+  height: 29px;
+}
+#keyHint {
+  font-size: 12px;
+  margin: 6px 0 0;
+  line-height: 1.4;
+  color: var(--muted);
+}
+#dots i {
+  position: absolute;
+  top: 26px;
+  width: 10px;
+  height: 10px;
+  transform: translateX(-50%) rotate(45deg);
+  z-index: 4;
+  pointer-events: none;
+  background: var(--accent);
+  border: 1px solid var(--ink);
+}
+#excerpt {
+  width: min(560px, 94vw);
+}
+#excerpt label {
+  display: block;
+  font-weight: 600;
+}
+#excerpt textarea,
+#cleanText {
+  width: 100%;
+  display: block;
+  font:
+    14px/1.5 Consolas,
+    monospace;
+  min-height: 85px;
+  margin: 8px 0 16px;
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 26vh;
+  overflow: auto;
+}
+#excerpt textarea {
+  resize: vertical;
+}
+#cleanText {
+  background: #191923;
+  color: #e6ecff;
+}
+#matches {
+  font-size: 13px;
+  color: #505460;
+}
+@media (max-width: 690px) {
+  #log span {
+    display: none;
+  }
+  nav button#log,
+  nav button#help {
+    border: 0;
+    padding: 0 4px;
+  }
+}
+@media (max-width: 410px) {
+  #open svg,
+  #capture svg {
+    display: none;
+  }
+  nav {
+    gap: 4px;
+  }
+}
+@media (max-width: 340px) {
+  nav button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+}</style>
+</head>
+<body>
+<header><nav>
+  <div class="brand"><svg width="38" height="34" viewBox="0 0 40 34" aria-hidden="true"><path fill="#14161c" d="M0 28 12 4h8L8 28zm12 0L24 4h8L20 28z"/><path fill="#82c016" d="m24 28 9-18 7 18z"/></svg>Masktake</div>
+  <div class="local"><i data-icon="lock"></i> Local only</div>
+  <div class="spacer"></div>
+  <button id="help" class="plain" aria-label="Guide"><i data-icon="help"></i><span>Guide</span></button>
+  <button id="log" title="Redact a text excerpt" aria-label="Redact text"><i data-icon="text"></i><span>Text</span></button>
+  <button id="open"><i data-icon="folder"></i>Import<span class="desktop"> file</span></button>
+  <button id="capture" class="dark"><i data-icon="record"></i>Record<span class="desktop"> screen</span></button>
+  <input type="file" id="file" accept="video/*,image/jpeg,image/png,image/webp" hidden>
+</nav></header>
+<main>
+<section class="editor">
+  <div class="bar">
+    <i data-icon="film"></i><strong id="name">deploy-preview.webm</strong>
+    <span id="demoTag">Demo</span><span class="spacer"></span>
+    <button id="undo" class="plain square" title="Undo (Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button>
+    <button id="redo" class="plain square" title="Redo (Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
+    <b class="sep"></b>
+    <button id="expand" class="plain square" title="Expand editor" aria-label="Expand editor"><i data-icon="expand"></i></button>
+  </div>
+  <div class="stage">
+    <div id="surface">
+      <canvas id="view" width="1440" height="810" aria-label="Clip preview. Drag to draw a mask. Select a mask in the list to adjust with arrow keys." tabindex="0"></canvas>
+      <div id="selection" hidden><b></b><b></b><b></b><b></b></div>
+    </div>
+  </div>
+  <div id="transport">
+    <div class="playbar">
+      <div class="clock"><span id="now">0:00.0</span> <span>/</span> <span id="end">0:06.0</span></div>
+      <div class="controls">
+        <button id="back" class="plain square" title="Jump to start" aria-label="Jump to start"><i data-icon="back"></i></button>
+        <button id="play" class="dark square" title="Play / pause (Space)" aria-label="Play"><i data-icon="play"></i></button>
+        <button id="next" class="plain square" title="Jump to end" aria-label="Jump to end"><i data-icon="next"></i></button>
+      </div>
+      <button id="resetTrim" class="plain"><i data-icon="trim"></i><span id="duration"></span></button>
+    </div>
+    <div id="timeline">
+      <div class="ticks" id="ticks"></div>
+      <div class="strip"><canvas id="strip" width="1344" height="72"></canvas></div>
+      <div id="range"></div><div id="dots" aria-hidden="true"></div><div id="needle"></div>
+      <input id="scrub" type="range" min="0" max="6" step="0.01" value="2" aria-label="Playhead">
+      <button id="left" aria-label="Trim start" title="Trim start. Drag or use arrow keys."></button>
+      <button id="right" aria-label="Trim end" title="Trim end. Drag or use arrow keys."></button>
+    </div>
+  </div>
+  <div id="live" hidden><span id="timer"></span><span class="spacer"></span><button id="discard">Cancel</button><button class="dark" id="start">Start recording</button></div>
+  <div class="meta"><span id="size"></span><span class="spacer"></span><i data-icon="mute"></i> No audio</div>
+</section>
+<aside>
+  <section class="panel">
+    <div class="row"><h2>Privacy masks</h2><output id="count"></output><span class="spacer"></span>
+      <button id="add" class="mini" title="Add a mask in the center"><i data-icon="plus"></i>Add</button>
+    </div>
+    <p class="hint" id="hint">Drag on the preview to cover private details.</p>
+    <div id="layers"></div>
+    <div id="motion" hidden>
+      <div class="row"><strong>Motion</strong><span class="spacer"></span>
+        <button class="mini" id="pin">Set keyframe</button>
+      </div>
+      <div class="row" id="keyTools" hidden>
+        <button class="square plain" id="prevKey" aria-label="Previous keyframe" title="Previous keyframe"><i data-icon="back"></i></button>
+        <span id="keyCount"></span>
+        <button class="square plain" id="nextKey" aria-label="Next keyframe" title="Next keyframe"><i data-icon="next"></i></button>
+        <span class="spacer"></span><button id="freeze" class="plain" title="Remove motion and keep the current position">Make fixed</button>
+      </div>
+      <p id="keyHint" hidden>Seek, then move or resize this mask to add a keyframe.</p>
+    </div>
+    <div class="legend">Mask style</div>
+    <div class="switch" id="styles">
+      <button data-value="ink"><i class="tile ink"></i>Ink</button>
+      <button data-value="stripe"><i class="tile stripe"></i>Stripe</button>
+      <button data-value="paper"><i class="tile paper"></i>Paper</button>
+    </div>
+  </section>
+  <section class="panel export">
+    <div class="row"><h2>Export</h2><span class="spacer"></span><span class="quiet" id="outSize"></span></div>
+    <div class="switch" id="formats">
+      <button data-value="gif">GIF</button><button data-value="webm">WebM</button><button data-value="png">PNG</button>
+    </div>
+    <div class="row fields">
+      <label>Max edge<select id="edge"><option value="480">480 px</option><option value="720">720 px</option><option value="960" selected>960 px</option><option value="1280">1280 px</option><option value="1920">1920 px</option></select></label>
+      <label id="rateBox">Frame rate<select id="rate"><option>6</option><option>10</option><option selected>12</option><option>15</option><option>20</option><option>24</option></select></label>
+    </div>
+    <label id="budgetBox" class="row"><i data-icon="github"></i>Fit under 10 MB<span class="spacer"></span><input id="budget" type="checkbox" checked></label>
+    <button id="export" class="primary"><i data-icon="download"></i><span id="exportText">Export GIF</span></button>
+    <p class="footnote" id="note">Review moving details throughout the clip.</p>
+  </section>
+</aside>
+</main>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i>Reload demo</button><span class="spacer"></span><span>Masktake v0.2.0</span></footer>
+<dialog id="excerpt">
+  <h2>Redact text</h2>
+  <p>Paste a short log or message. Common emails, IPv4 addresses and long numbers are replaced locally before drawing the image.</p>
+  <label for="rawText">Original text</label>
+  <textarea id="rawText" rows="5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Paste plain text here"></textarea>
+  <div class="row"><strong>Result</strong><span class="spacer"></span><span id="matches" role="status"></span></div>
+  <pre id="cleanText" dir="auto"></pre>
+  <p class="hint">Check the result for missed details. Names, keys and other private information may remain.</p>
+  <div class="row"><button id="cancelText">Cancel</button><button id="useText" class="primary" disabled>Create image</button></div>
+</dialog>
+<dialog id="guide">
+  <h2>Make a private clip</h2>
+  <p><b>1. Choose a source</b><br>Import a video or a still PNG, JPEG or WebP screenshot, paste an image or select <b>Record screen</b> in desktop Chrome or Edge. Choose the target window or tab, then return here.</p>
+  <p><b>2. Cover what matters</b><br>Drag over private details. Move a mask or drag its corners to resize it. Double-click a mask name to rename it. Live masks are locked into the recording when you start.</p>
+  <p><b>3. Check the whole clip</b><br>For a moving mask, select it and choose <b>Set keyframe</b>. Seek to a later time, then move or resize the mask. It travels in a straight line between keyframes. Add more points at changes in direction. Live masks remain fixed while recording. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
+  <p>Use Space to play, Delete to remove a selected mask, arrows to move it and Shift + arrows to resize it. Use Ctrl / ⌘ + Z to undo.</p>
+  <p>Video is silent. Record up to 60 seconds. For GIFs, trim to 30 seconds or less. Your work stays in memory until you replace the clip or close this page.</p>
+  <form method="dialog"><button class="primary">Got it</button></form>
+</dialog>
+<dialog id="result">
+  <h2 id="resultTitle">Rendering</h2>
+  <progress max="1" value="0"></progress>
+  <p id="status" role="status"></p>
+  <div id="output"></div>
+  <p class="hint" id="review"></p>
+  <div class="row"><button id="close">Cancel</button><a id="save" class="primary" hidden download><i data-icon="download"></i>Save file</a></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="editor.js"></script>
+</body></html>

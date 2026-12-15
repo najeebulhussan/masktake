@@ -1,8 +1,19 @@
-// Build an offline page that runs the integration suite without requesting screen access.
 import { readFileSync, writeFileSync } from 'node:fs';
-const artifact = readFileSync(new URL('../Masktake.html', import.meta.url), 'utf8');
-const suite = readFileSync(new URL('./browser.js', import.meta.url), 'utf8');
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const artifact = read('../Masktake.html');
+const suite = read('./browser.js');
+const page = read('../extension/page.js').replace(/^'use strict';\s*/, "'use strict';\nreturn ");
+const fixture = 'function installTestMasks(){\n' + page + '\n}\n' + read('./page-fixture.js');
 writeFileSync(
   new URL('../browser-test.html', import.meta.url),
-  artifact.replace('</body>', () => '<script>' + suite + '</script></body>'),
+  artifact.replace(
+    '</body>',
+    () =>
+      '<style>' +
+      read('../extension/mask.css') +
+      '</style><script>' +
+      fixture +
+      suite +
+      '</script></body>',
+  ),
 );
