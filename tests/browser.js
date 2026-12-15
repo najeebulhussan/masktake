@@ -42,6 +42,7 @@
     assert($('count').value === '2', 'demo masks loaded');
     click('add');
     assert($('count').value === '3', 'add mask');
+    assert($('layers').lastElementChild.querySelector('.tile.blur'), 'Add defaults to Blur');
     click('undo');
     assert($('count').value === '2', 'undo');
     click('redo');
@@ -113,6 +114,10 @@
     await until(() => !$('live').hidden);
     assert($('view').height === 360, 'ignore transient capture size before placing masks');
     click('add');
+    assert(
+      $('layers').querySelector('.tile.blur') && !$('power').hidden,
+      'live capture starts with adjustable Blur',
+    );
     document.querySelector('#styles [data-value=ink]').click();
     click('start');
     await sleep(1200);

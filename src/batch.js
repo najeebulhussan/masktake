@@ -5,7 +5,7 @@ const itemFor = (el) => ({
   el,
   masks: [],
   selected: -1,
-  style: 'stripe',
+  style: defaultMaskStyle,
   serial: 0,
   history: [],
   future: [],
@@ -303,7 +303,7 @@ $('batchScan').onclick = () => {
         fresh.map(({ kind, ...box }) => ({
           ...box,
           label: scanLabels[kind],
-          style: 'stripe',
+          style,
           strength: 48,
         })),
       );

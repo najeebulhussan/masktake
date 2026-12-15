@@ -16,22 +16,22 @@ The standalone editor runs without an account, server or installation. The six-s
 
 | Open a demo | Try this | What to check |
 | --- | --- | --- |
-| [Video scan](https://najeebulhussan.github.io/masktake/#scan) | Choose **Scan video**, click a timestamp, then **Cover all** | Check all three delivery updates, undo the covers and try masking one location with **+**. |
+| [Video scan](https://najeebulhussan.github.io/masktake/#scan) | Choose **Scan video**, click a timestamp, then **Blur all** | Check all three delivery updates, undo the covers and try masking one location with **+**. |
 | [Batch review](https://najeebulhussan.github.io/masktake/#batch) | Click **Scan all**, inspect each sample, approve the set and download the ZIP | The three tickets have different contact details. Check every field, including anything OCR missed. |
 | Moving car | Toggle **Original** and **Show edits**, then choose **Re-track** | Check the fictional plate at half speed. Change the blur strength or select **Use solid masks**. |
-| Screenshot | Select **Scan text** and then **Export PNG** | The three sample fields are covered. Undo removes the suggested masks together. |
+| Screenshot | Select **Scan text** and then **Export PNG** | The three sample fields are blurred. Undo removes the suggested masks together. |
 | Moving badge | Select **Track forward** and press Play | The cover follows the badge. Seek and adjust points if needed. |
 | Terminal | Select **Export GIF** | The email and sample token are hidden in the downloaded animation. |
 
-## New in 0.6.0 · Scan a recording
+## Scan a recording
 
 The fictional [Dispatch demo](https://najeebulhussan.github.io/masktake/#scan) flashes a recipient email, a check-in IP address and a parcel number in different parts of a six-second recording. The editor finds them by reading the pixels on your device. Try it without sharing your screen.
 
-[![The Dispatch example with one field covered and timestamped findings for an email, IP address and parcel number.](docs/video-scan.png)](https://najeebulhussan.github.io/masktake/#scan)
+[![The Dispatch example with one field blurred and timestamped findings for an email, IP address and parcel number.](docs/video-scan.png)](https://najeebulhussan.github.io/masktake/#scan)
 
 1. Open the demo, import a video or finish a recording. Set the trim handles to the part you want to check. Use the hosted editor or a full release download.
 2. Select **Scan video**. The default target is one frame per second. Choose ½ fps for a quick pass or 2 fps for closer spacing. The editor distributes up to 24 samples evenly across the trim. On longer clips, narrow the trim and scan again.
-3. Select an amber time to jump to a finding. **+** adds an Ink layer at one location. **Cover all** adds fixed Ink layers at the remaining locations in one undoable step. A checkmark means the detected rectangle fits inside an opaque mask at that sampled time.
+3. Select an amber time to jump to a finding. **+** applies the selected style to one location. **Blur all** blurs the remaining locations in one undoable step. Purple timestamps indicate visual effects. Only a fully opaque mask at that time gets a green checkmark. Choose **Ink** before applying masks for **Cover all**, or select **Use solid masks** to convert unlocked effects to Ink.
 4. Check the entire export. The masks stay in place for the whole clip. If the text moves, adjust the layers, add keyframes or use **Track forward**. **Clear** and trim changes remove findings and keep your layers. Reset the trim before exporting if you want the entire recording.
 
 English OCR can miss details, including text between samples, names, passwords and small or low-contrast characters. Each frame can return up to 100 matches. The review shows at most 100 distinct locations. A partial scan or zero findings still needs manual review.
@@ -52,7 +52,7 @@ Prepare multiple screenshots for a bug report, tutorial or support case without 
 
 ## Editing a single image or video
 
-**Five styles.** Draw a mask and choose Ink, Stripe, Paper, Blur or Mosaic. Set the intensity of Blur and Mosaic independently for each layer. The effects are rendered into PNG, GIF and WebM files. They also work on fixed masks in live recordings.
+**Blur is the default in 0.6.1.** New projects start with Blur selected. Drawing, Add, Scan text, Scan all and video scan actions use the current style. Choose Ink, Stripe, Paper or Mosaic to switch. Select an existing layer to edit it and reuse its style. Set the intensity of Blur and Mosaic independently for each layer. The effects are rendered into PNG, GIF and WebM files. They also work on fixed masks in live recordings.
 
 > [!WARNING]
 > Blur and Mosaic can leave information recognizable. For private text, credentials or identifying details, choose Ink, Stripe or Paper. **Use solid masks** converts unlocked cosmetic effects to Ink. Locked effects and pixels already baked into a recording are unaffected.
@@ -79,7 +79,7 @@ Prepare multiple screenshots for a bug report, tutorial or support case without 
 
 1. Save [Masktake.html](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) and open it in **desktop Chrome or Edge**.
 2. Click **Record screen**, choose a window or tab, then return to Masktake. The picker starts a local preview. Recording starts separately.
-3. Drag over each private area. Leave a margin around text. Pick ink, stripes or paper. These three styles paint an opaque base.
+3. Drag over each private area. Leave a margin around text. The default is Blur. Choose Ink, Stripe or Paper for an opaque cover before recording sensitive content.
 4. Click **Start recording**, reproduce the bug, then click **Stop recording**. Live masks are baked into this clip. You can add more covers during review.
 5. Drag the timeline handles to trim. Choose an output, review it from beginning to end, then **Save file**.
 

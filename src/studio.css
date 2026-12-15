@@ -1758,6 +1758,13 @@ progress {
   color: #ffda8c;
   background: #503e34;
 }
+#locations .soft {
+  color: #e1d6ff;
+  background: #493c76;
+}
+#scanMarks .soft {
+  background: #b39bff;
+}
 #locations .covered {
   color: #83f4d5;
   background: #1e4749;

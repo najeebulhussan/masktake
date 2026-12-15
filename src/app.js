@@ -71,7 +71,7 @@ for (const item of $('rate').options) {
 let src,
   masks = [],
   selected = -1,
-  style = 'stripe',
+  style = defaultMaskStyle,
   history = [],
   future = [],
   drag;
@@ -374,6 +374,7 @@ function pick(i) {
   if (masks[i]) style = masks[i].style;
   syncTools();
   syncBatch();
+  syncVideoReview();
   outline();
   [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
   buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
@@ -429,7 +430,6 @@ function refresh() {
     $('layers').append(row);
   });
   pick(selected);
-  syncVideoReview();
   render();
   filmstrip();
 }
@@ -672,7 +672,7 @@ function setSource(next) {
   masks = structuredClone(src.initial || []);
   serial = masks.length;
   selected = masks.length ? 0 : -1;
-  style = 'stripe';
+  style = defaultMaskStyle;
   if (next.batchItem) {
     ({ masks, selected, style, serial, history, future } = batch.items[batch.index]);
   }
@@ -1296,7 +1296,9 @@ $('export').onclick = async () => {
         'Check the ' +
         (format === 'png' ? 'image' : 'entire clip') +
         ' before sharing. ' +
-        (videoReport?.groups.some((group) => group.hits.some((hit) => !hitCovered(hit)))
+        (videoReport?.groups.some((group) =>
+          group.hits.some((hit) => hitState(hit) === 'uncovered'),
+        )
           ? 'Some scan findings are still uncovered. '
           : '') +
         (masks.some(cosmetic) || src.softBaked

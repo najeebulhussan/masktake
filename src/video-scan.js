@@ -47,13 +47,36 @@ export function scanLocations(frames) {
   return { groups, partial, count: frames.length };
 }
 
-export function coversHit(mask, hit) {
+function containsHit(mask, hit) {
   // The caller supplies the interpolated mask at the time of this hit.
   return (
-    ['ink', 'stripe', 'paper'].includes(mask.style) &&
     mask.x <= hit.x &&
     mask.y <= hit.y &&
     mask.x + mask.w + 1e-10 >= hit.x + hit.w &&
     mask.y + mask.h + 1e-10 >= hit.y + hit.h
+  );
+}
+
+export function coversHit(mask, hit) {
+  return ['ink', 'stripe', 'paper'].includes(mask.style) && containsHit(mask, hit);
+}
+
+// Keep visual effects distinct from solid coverage. An opaque layer always
+// wins, even if another layer was drawn over it later.
+export function scanMaskState(layers, hit) {
+  let state = 'uncovered';
+  for (const mask of layers) {
+    if (coversHit(mask, hit)) return 'covered';
+    if ((mask.style === 'blur' || mask.style === 'mosaic') && containsHit(mask, hit))
+      state = mask.style;
+  }
+  return state;
+}
+
+// Rescanning should never stack cosmetic effects on the same detection.
+// An explicitly chosen solid style can still cover a previously blurred hit.
+export function needsScanMask(state, style) {
+  return (
+    state === 'uncovered' || (state !== 'covered' && ['ink', 'stripe', 'paper'].includes(style))
   );
 }

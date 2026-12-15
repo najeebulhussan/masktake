@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scanTimes, scanLocations, coversHit } from '../src/video-scan.js';
+import {
+  scanTimes,
+  scanLocations,
+  coversHit,
+  scanMaskState,
+  needsScanMask,
+} from '../src/video-scan.js';
 import { posed } from '../src/motion.js';
 
 test('sampling uses trim-relative interval midpoints and never seeks to the end', () => {
@@ -70,4 +76,19 @@ test('report carries upstream and location limit warnings without fabricating hi
   ]);
   assert.equal(many.groups.length, 100);
   assert.equal(many.partial, true);
+});
+test('soft effects stay distinct from covers and repeated scans avoid stacking blur', () => {
+  const blurred = { ...box, style: 'blur' };
+  const solid = { ...box, style: 'ink' };
+  assert.equal(scanMaskState([], box), 'uncovered');
+  assert.equal(scanMaskState([{ ...blurred, w: 0.1 }], box), 'uncovered');
+  assert.equal(scanMaskState([blurred], box), 'blur');
+  assert.equal(scanMaskState([solid, blurred], box), 'covered');
+  assert.equal(scanMaskState([blurred, solid], box), 'covered');
+  assert.equal(scanMaskState([{ ...blurred, style: 'mosaic' }], box), 'mosaic');
+  assert.equal(needsScanMask('uncovered', 'blur'), true);
+  assert.equal(needsScanMask('blur', 'blur'), false);
+  assert.equal(needsScanMask('covered', 'blur'), false);
+  assert.equal(needsScanMask('blur', 'ink'), true);
+  assert.equal(needsScanMask('mosaic', 'stripe'), true);
 });

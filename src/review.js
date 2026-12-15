@@ -18,12 +18,12 @@ function jumpToHit(hit) {
   seek(hit.time);
   reviewFocus();
 }
-function hitCovered(hit) {
-  return masks.some((m) => coversHit(posed(m, hit.time), hit));
+function hitState(hit) {
+  return scanMaskState(activeMasks(hit.time), hit);
 }
 function applyLocations(groups) {
   if (!videoReport || busy || live || drag) return;
-  const open = groups.filter((g) => !g.hits.every(hitCovered));
+  const open = groups.filter((g) => g.hits.some((hit) => needsScanMask(hitState(hit), style)));
   if (!open.length) return;
   pause();
   stopComparing();
@@ -31,7 +31,6 @@ function applyLocations(groups) {
   focusedHit = null;
   for (const { kind, box } of open) {
     newMask(box);
-    masks[selected].style = 'ink';
     masks[selected].name = scanLabels[kind] + ' · ' + serial;
   }
   refresh();
@@ -67,30 +66,53 @@ function syncVideoReview() {
   $('scanMarks').replaceChildren();
   $('videoReview').hidden = false;
   const markers = new Map();
-  let covered = 0;
+  let covered = 0,
+    softened = 0,
+    remaining = 0;
+  const action = style === 'blur' ? 'Blur' : style === 'mosaic' ? 'Pixelate' : 'Cover';
+  const descriptions = {
+    covered: 'Covered',
+    blur: 'Blurred',
+    mosaic: 'Pixelated',
+    uncovered: 'Check this frame',
+  };
+  const frames = new Map();
+  let hasMosaic = false;
+
   for (const group of groups) {
     const label = scanLabels[group.kind];
     const item = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = label;
     item.append(title);
-    const done = group.hits.every(hitCovered);
-    if (done) covered++;
+    let pending = false,
+      allSolid = true,
+      allMasked = true;
     for (const hit of group.hits) {
-      const ok = hitCovered(hit);
-      markers.set(hit.time, ok && (markers.get(hit.time) ?? true));
+      if (!frames.has(hit.time)) frames.set(hit.time, activeMasks(hit.time));
+      const state = scanMaskState(frames.get(hit.time), hit);
+      hasMosaic ||= state === 'mosaic';
+      pending ||= needsScanMask(state, style);
+      allSolid &&= state === 'covered';
+      allMasked &&= state !== 'uncovered';
+      // If several findings share a frame, flag any missing mask first.
+      const prior = markers.get(hit.time) ?? 'covered';
+      if (prior === 'covered' || state === 'uncovered') markers.set(hit.time, state);
       const stamp = document.createElement('button');
       stamp.textContent = clock(hit.time);
-      stamp.title = label + ' at ' + clock(hit.time) + (ok ? ' · Covered' : ' · Check this frame');
+      stamp.title = label + ' at ' + clock(hit.time) + ' · ' + descriptions[state];
       stamp.ariaLabel = stamp.title;
-      stamp.className = ok ? 'covered' : 'uncovered';
-      if (ok) stamp.prepend(icon('check'));
+      stamp.className = state === 'blur' || state === 'mosaic' ? 'soft' : state;
+      if (state === 'covered') stamp.prepend(icon('check'));
       stamp.onclick = () => jumpToHit(hit);
       item.append(stamp);
     }
-    if (!done) {
+    if (allSolid) covered++;
+    else if (allMasked) softened++;
+    if (pending) {
+      remaining++;
       const add = document.createElement('button');
-      add.title = add.ariaLabel = 'Cover ' + label + ' across the whole clip';
+      add.title = add.ariaLabel = action + ' ' + label + ' across the whole clip';
       add.append(icon('plus'));
       add.onclick = () => applyLocations([group]);
       item.append(add);
@@ -98,10 +120,10 @@ function syncVideoReview() {
     rail.append(item);
   }
   rail.scrollLeft = scroll;
-  for (const [t, done] of markers) {
+  for (const [t, state] of markers) {
     const mark = document.createElement('i');
     mark.style.left = pct(t / src.duration);
-    mark.className = done ? 'covered' : 'uncovered';
+    mark.className = state === 'blur' || state === 'mosaic' ? 'soft' : state;
     $('scanMarks').append(mark);
   }
   const tally = groups.length
@@ -111,13 +133,27 @@ function syncVideoReview() {
       (groups.length === 1 ? ' location covered' : ' locations covered')
     : 'No matches found';
   $('scanSummary').textContent =
-    tally + ' · ' + count + ' frame' + (count === 1 ? '' : 's') + ' sampled';
+    (softened
+      ? covered +
+        ' solid · ' +
+        softened +
+        (hasMosaic ? ' with effects · ' : ' blurred · ') +
+        (groups.length - covered - softened) +
+        ' unmasked'
+      : tally) +
+    ' · ' +
+    count +
+    ' frame' +
+    (count === 1 ? '' : 's') +
+    ' sampled';
   $('scanNotice').textContent =
     (partial ? 'Partial results. Narrow the trim and rescan. ' : '') +
     'Sampling can miss text. Check the full clip.' +
     (groups.length ? ' Covers stay in place throughout.' : '');
   $('coverAll').hidden = !groups.length;
-  $('coverAll').disabled = covered === groups.length;
+  $('coverAll').disabled = !remaining;
+  $('coverAll').textContent = action + ' all';
+  $('coverAll').title = action + ' detected areas throughout the clip';
 }
 $('coverAll').onclick = () => applyLocations(videoReport.groups);
 $('clearScan').onclick = clearVideoReport;
@@ -166,7 +202,7 @@ async function scanClip(signal) {
     const first = videoReport.groups[0]?.hits[0];
     if (first) jumpToHit(first);
     return first
-      ? 'Choose a timestamp to review it. + covers one location.'
+      ? 'Choose a timestamp to review it. + applies the current style.'
       : 'No matches in sampled frames. Check the whole clip.';
   } finally {
     reader.close();

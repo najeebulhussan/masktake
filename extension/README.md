@@ -12,7 +12,7 @@ This optional Manifest V3 extension opens the offline editor and adds temporary 
 
 ## Scan a video
 
-Open the Masktake editor and choose **Video scan** to try a fictional dispatch recording. **Scan video** uses local English OCR to check up to 24 evenly spaced frames of your trim. Select a timestamp to inspect a finding. Use **+** for a single fixed Ink layer or **Cover all** for all remaining locations. This works with imported clips and finished recordings. Review the entire output because sampling can miss brief details. The feature uses the current extension permissions.
+Open the Masktake editor and choose **Video scan** to try a fictional dispatch recording. **Scan video** uses local English OCR to check up to 24 evenly spaced frames of your trim. Select a timestamp to inspect a finding. Use **+** for one location or **Blur all** for the rest. Blur is the default for new editor masks. Choose Ink before applying masks for opaque covers or click **Use solid masks** to convert unlocked effects. Temporary page covers remain opaque. This works with imported clips and finished recordings. Review the entire output because sampling can miss brief details. The feature uses the current extension permissions.
 
 ## Batch screenshots
 

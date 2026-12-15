@@ -1766,6 +1766,13 @@ progress {
   color: #ffda8c;
   background: #503e34;
 }
+#locations .soft {
+  color: #e1d6ff;
+  background: #493c76;
+}
+#scanMarks .soft {
+  background: #b39bff;
+}
 #locations .covered {
   color: #83f4d5;
   background: #1e4749;
@@ -1892,7 +1899,7 @@ progress {
   <div id="transport">
     <section id="videoReview" hidden aria-label="Video scan review">
       <div class="row"><i data-icon="scan"></i><strong id="scanSummary" role="status"></strong><span class="spacer"></span>
-        <button id="coverAll" title="Add fixed Ink masks across the entire clip">Cover all</button>
+        <button id="coverAll" title="Blur detected areas throughout the clip">Blur all</button>
         <button id="clearScan" title="Clear results and keep masks">Clear</button></div>
       <div id="locations"></div>
       <div id="scanNotice"></div>
@@ -1937,10 +1944,10 @@ progress {
     <div id="layers"></div>
     <div class="legend">Mask style</div>
     <div class="switch" id="styles" role="group" aria-label="Mask style">
+      <button data-value="blur"><i class="tile blur"></i>Blur</button>
       <button data-value="ink"><i class="tile ink"></i>Ink</button>
       <button data-value="stripe"><i class="tile stripe"></i>Stripe</button>
       <button data-value="paper"><i class="tile paper"></i>Paper</button>
-      <button data-value="blur"><i class="tile blur"></i>Blur</button>
       <button data-value="mosaic"><i class="tile mosaic"></i>Mosaic</button>
     </div>
     <div class="row" id="power" hidden>
@@ -1996,7 +2003,7 @@ progress {
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.6.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.6.1</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
 <dialog id="batchDialog" aria-labelledby="batchTitle">
   <div class="row"><i data-icon="batch"></i><h2 id="batchTitle">Batch screenshots</h2></div>
   <p>Find common private details, edit each image and save the reviewed set in one ZIP.</p>
@@ -2025,11 +2032,11 @@ progress {
   <h2>Make a private clip</h2>
   <p><b>1. Choose a source</b><br>Import a video or a still PNG, JPEG or WebP screenshot, paste an image or select <b>Record screen</b> in desktop Chrome or Edge. Choose the target window or tab, then return here.</p>
   <p><b>2. Cover what matters</b><br>Drag over private details. Move a mask or drag its corners to resize it. Double-click a mask name to rename it. Live masks are locked into the recording when you start.</p>
-  <p><b>Choose an effect</b><br>Ink, Stripe and Paper paint opaque covers. Blur and Mosaic leave visual information behind. Use an opaque cover for secrets. Use Zoom for fine adjustments, Size to enter editor pixel coordinates, Duplicate to copy a path and Lock to prevent accidental changes.</p>
+  <p><b>Choose an effect</b><br>New masks start with Blur. Choose a different style before drawing or scanning to apply it to new masks. Ink, Stripe and Paper paint opaque covers. Blur and Mosaic leave visual information behind. Use an opaque cover for secrets. Use Zoom for fine adjustments, Size to enter editor pixel coordinates, Duplicate to copy a path and Lock to prevent accidental changes.</p>
   <p><b>Try the moving car</b><br>Use Original to see the fictional plate, then return to the edited view. Re-track runs the tracker from the beginning of the sample. The initial path is prepared. Original is available only for built-in examples.</p>
   <p><b>Scan a screenshot</b><br>Use <b>Scan text</b> in the full build to look for email addresses, IPv4 addresses and long numbers. Check each suggested mask. The English model can miss text. Draw additional masks as needed.</p>
   <p><b>Batch screenshots</b><br>Choose Batch, drop multiple images or try the three samples. Scan all in the full build, then inspect each image. Copy a selected mask to the same relative area on every image. Approve each image to unlock the ZIP. Changing a mask resets that image’s review. The ZIP contains numbered, flattened PNG files.</p>
-  <p><b>Scan a recording</b><br>Choose Video scan to try the delivery demo. In the full build, Scan video samples up to 24 evenly spaced frames inside the trim. Choose ½, 1 or 2 frames per second. Click a timestamp to inspect a finding, then use + or Cover all for fixed Ink masks. Checkmarks indicate coverage at sampled times. Clear removes findings and keeps your masks. English OCR can miss details between frames and in sampled images.</p>
+  <p><b>Scan a recording</b><br>Choose Video scan to try the delivery demo. In the full build, Scan video samples up to 24 evenly spaced frames inside the trim. Choose ½, 1 or 2 frames per second. Click a timestamp to inspect a finding, then use + for one location or Blur all for the set. These masks stay fixed throughout the clip. Use solid masks converts unlocked effects to Ink. Only opaque masks earn checkmarks at sampled times. Clear removes findings and keeps your masks. English OCR can miss details between frames and in sampled images.</p>
   <p><b>Follow a moving object</b><br>Place a mask around a distinct detail with a little extra space. Choose <b>Track forward</b> to create editable points up to the next keyframe or trim end, for up to 30 seconds. Inspect every frame. If tracking stops, reposition the mask manually.</p>
   <p><b>3. Check the whole clip</b><br>For a moving mask, select it and choose <b>Set keyframe</b>. Seek to a later time, then move or resize the mask. It travels in a straight line between keyframes. Add more points at changes in direction. Live masks remain fixed while recording. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
   <p>Use the comma and period keys to step at the chosen output rate. Preview speed has no effect on exports. Use Space to play, Delete to remove a selected mask, arrows to move it and Shift + arrows to resize it. Use Ctrl / ⌘ + Z to undo.</p>

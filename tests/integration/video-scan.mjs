@@ -19,7 +19,10 @@ export async function verifyVideoScan(page, shot) {
   assert.equal(await count(), 0);
   assert.equal(await page.locator('#scanMarks i').count(), 6);
   assert.doesNotMatch(await id('videoReview').innerText(), /example|192\.0|123456/);
-  await page.locator('#locations button[title^="Cover Email"]').click();
+  assert.equal(await id('coverAll').textContent(), 'Blur all');
+  await page.locator('#locations button[title^="Blur Email"]').click();
+  assert.equal(await page.locator('#layers .tile.blur').count(), 1);
+  assert.equal(await page.locator('#locations .soft').count(), 2);
   assert.equal(await count(), 1);
   await page.locator('#locations .uncovered').first().click();
   assert.equal(await id('now').textContent(), '0:02.5');
@@ -40,12 +43,19 @@ export async function verifyVideoScan(page, shot) {
   await click('coverAll');
   assert.equal(await count(), 3);
   assert(await id('coverAll').isDisabled());
-  assert.equal(await page.locator('#locations .covered').count(), 6);
+  assert.equal(await page.locator('#layers .tile.blur').count(), 3);
+  assert.equal(await page.locator('#locations .covered').count(), 0);
+  assert.equal(await page.locator('#locations .soft').count(), 6);
+  assert.match(await id('scanSummary').textContent(), /3 blurred/);
   await click('undo');
   assert.equal(await count(), 1);
   await click('redo');
+  await click('solidify');
+  assert.equal(await page.locator('#locations .covered').count(), 6);
+  assert.equal(await page.locator('#scanMarks .covered').count(), 6);
   await page.locator('#styles [data-value=blur]').click();
-  assert(await id('coverAll').isEnabled());
+  assert.equal(await page.locator('#locations .soft').count(), 2);
+  assert.equal(await page.locator('#locations .covered').count(), 4);
   await click('undo');
   await click('videoScan');
   await page.waitForFunction(() => document.getElementById('analysisProgress').value > 0, null, {
@@ -82,7 +92,10 @@ export async function verifyVideoScan(page, shot) {
     ['Email', 'IP address', 'Number'],
     await id('toast').textContent(),
   );
+  await page.locator('#styles [data-value=ink]').click();
+  assert.equal(await id('coverAll').textContent(), 'Cover all');
   await click('coverAll');
+  assert.equal(await page.locator('#layers .tile.ink').count(), 3);
   await page.locator('#formats [data-value=webm]').click();
   await click('export');
   await id('save').waitFor({ timeout: 60000 });

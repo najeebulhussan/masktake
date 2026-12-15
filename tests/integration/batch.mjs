@@ -62,6 +62,13 @@ export async function verifyBatch(page, shot) {
     await tab(i);
     const n = await count();
     assert.equal(n, 3, 'sample ' + (i + 1) + ' OCR masks');
+    assert.equal(
+      await page.locator('#layers .tile.blur').count(),
+      3,
+      'batch scan defaults to Blur',
+    );
+    await click('solidify');
+    assert.equal(await page.locator('#layers .tile.ink').count(), 3);
   }
   await tab(0);
   await click('approve');
@@ -80,11 +87,16 @@ export async function verifyBatch(page, shot) {
   assert(await id('zipBatch').isEnabled());
   await tab(0);
   await click('undo');
+  assert.equal(await page.locator('#layers .tile.blur').count(), 3);
+  assert(await id('zipBatch').isDisabled());
+  await click('undo');
   assert.equal(await count(), 0);
   assert(await id('zipBatch').isDisabled());
   await tab(1);
   assert.equal(await count(), 3);
   await tab(0);
+  await click('redo');
+  assert.equal(await page.locator('#layers .tile.blur').count(), 3);
   await click('redo');
   assert(await id('zipBatch').isDisabled());
   await click('approve');
@@ -115,6 +127,11 @@ export async function verifyBatch(page, shot) {
   await ready();
   assert.equal(await id('name').textContent(), 'Image 1 of 2');
   await click('add');
+  assert.equal(
+    await page.locator('#layers .tile.blur').count(),
+    1,
+    'batch imports start with Blur',
+  );
   await page.locator('#styles [data-value=ink]').click();
   await click('repeatMask');
   await click('repeatMask');

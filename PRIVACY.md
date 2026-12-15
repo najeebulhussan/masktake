@@ -1,6 +1,6 @@
 # Masktake privacy policy
 
-Effective December 15, 2026 · Version 0.6.0
+Effective December 15, 2026 · Version 0.6.1
 
 Masktake is an open-source editor and optional Chrome extension maintained by najeebulhussan. It processes your inputs on your device to cover private details for an export. The maintainer does not receive, sell or share your screen, files, recognized text or page contents. No account, tracking ID, ad service or analytics service is used.
 
@@ -20,7 +20,7 @@ Live covers remain fixed. During review you can add keyframes manually or use Tr
 
 ## Opaque covers, blur and mosaic
 
-Ink, Paper and Stripe cover the selected rectangle with an opaque base. Blur and Mosaic transform the source pixels and can leave text, faces or other information recognizable. The strength setting controls appearance and offers no guarantee of anonymity. Use opaque covers over sensitive areas. The solid mask shortcut applies to unlocked effects. Check any locked layers separately. Live effects are baked into the recording and cannot be changed afterward. You can add new solid covers on top.
+The editor starts with Blur selected for both manual masks and new scan suggestions. Choose an opaque style to conceal private information. Ink, Paper and Stripe cover the selected rectangle with an opaque base. Blur and Mosaic transform the source pixels and can leave text, faces or other information recognizable. The strength setting controls appearance and offers no guarantee of anonymity. Use opaque covers over sensitive areas. The solid mask shortcut applies to unlocked effects. Check any locked layers separately. Live effects are baked into the recording and cannot be changed afterward. You can add new solid covers on top.
 
 The Original comparison is available only for the built-in fictional demos. Exports always use the current layers, including when the demo is displaying its original frame. Zoom and playback speed change only the editor preview.
 
