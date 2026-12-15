@@ -107,3 +107,8 @@ button:focus-visible {
 #stop {
   background: #ebedf2;
 }
+#openBatch {
+  margin-top: 8px;
+  background: #e8e6fc;
+  color: #44369b;
+}

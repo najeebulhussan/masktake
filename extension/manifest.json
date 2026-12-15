@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Masktake",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Cover common private text in your current tab and open the offline Masktake recorder.",
   "permissions": [
     "activeTab",

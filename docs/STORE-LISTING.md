@@ -24,7 +24,9 @@ Open Masktake on a web page and select “Mask this tab” to cover common email
 
 Open the editor to import a screenshot, edit a video or record a tab or window. Draw opaque covers, adjust blur or mosaic, scan a still screenshot for common text patterns, or track a selected detail in a clip. You can adjust the resulting masks and keyframes before exporting a PNG, GIF or silent WebM.
 
-Try the four built-in examples without granting screen access. No account, cloud OCR or subscription is required.
+Choose Batch screenshots to check up to 20 still images. Scan the set locally, apply a recurring cover at the same relative position and review each image before saving a ZIP of numbered PNGs.
+
+Try the five built-in examples without granting screen access. No account, cloud OCR or subscription is required.
 
 Check the entire export before sharing. Use opaque masks for sensitive details. Blur and mosaic can leave information recognizable. Page covers affect appearance only. Original text can still be copied. Matches may be missed and moving covers can drift. Live recording masks stay in fixed positions. The extension skips form fields, embedded frames and browser settings pages.
 
@@ -60,12 +62,13 @@ The extension temporarily processes website text, images, pasted excerpts and se
 2. Press Alt + Shift + M. Choose “Mask this tab”, scroll and verify the temporary covers. Remove the covers using the popup.
 3. Choose “Open Masktake editor”. The moving car example opens with a prepared path. Use Original to compare the plate, then Re-track to recompute its motion from the frames. In Screenshot, choose “Scan text” and inspect the three editable masks. Select Export PNG to review the result.
 4. Choose Moving badge and Track forward. Press Play and check the position across the clip. No camera, microphone or screen access is needed to try these examples.
-5. For the optional recorder, choose a test tab in the browser picker, draw a cover and click Start recording. Stop the recording before exporting.
+5. Choose Batch screenshots in the popup, select Try 3 samples, then Scan all. Review all images and download the ZIP. Confirm it contains three numbered PNGs.
+6. For the optional recorder, choose a test tab in the browser picker, draw a cover and click Start recording. Stop the recording before exporting.
 
 ## Assets and final checks
 
 - **icon-128.png** is the product icon. Smaller icons are included inside the extension.
-- **01-editor.png**, **02-screenshot.png**, **03-tracking.png** and **04-moving-car.png** are 1280 × 800 captures of the shared editor with fictional data.
+- **01-editor.png**, **02-screenshot.png**, **03-tracking.png**, **04-moving-car.png** and **05-batch.png** are 1280 × 800 captures of the shared editor with fictional data.
 - **promo-440x280.png** is the small promotional tile. **promo-1400x560.png** is the optional marquee.
 - Confirm the publisher, public contact, distribution regions, privacy declarations and current listing rules in the developer dashboard. Verify the public policy link. The publisher must complete any required account checks and certifications.
 

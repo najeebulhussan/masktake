@@ -1,8 +1,8 @@
 # Masktake
 
-**Mask moving details in a recording, cover text in a screenshot or blur a plate in a video.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
+**Redact a batch of screenshots, cover private text in a tab or track a moving detail in a recording.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
 
-[**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
+[**Try batch review**](https://najeebulhussan.github.io/masktake/#batch) · [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
 
 [**Download offline editor**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Download Chrome extension](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake-Chrome.zip) · [Installation](extension/README.md) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
@@ -16,12 +16,27 @@ The standalone editor runs without an account, server or installation. The six-s
 
 | Open a demo | Try this | What to check |
 | --- | --- | --- |
+| [Batch review](https://najeebulhussan.github.io/masktake/#batch) | Click **Scan all**, inspect each sample, approve the set and download the ZIP | The three tickets have different contact details. Check every field, including anything OCR missed. |
 | Moving car | Toggle **Original** and **Show edits**, then choose **Re-track** | Check the fictional plate at half speed. Change the blur strength or select **Use solid masks**. |
 | Screenshot | Select **Scan text** and then **Export PNG** | The three sample fields are covered. Undo removes the suggested masks together. |
 | Moving badge | Select **Track forward** and press Play | The cover follows the badge. Seek and adjust points if needed. |
 | Terminal | Select **Export GIF** | The email and sample token are hidden in the downloaded animation. |
 
-### New in 0.4.0
+## New in 0.5.0 · Batch screenshot review
+
+[![Masktake showing a shipping ticket with three covered fields, one approved image and two waiting for review](docs/batch-review.png)](https://najeebulhussan.github.io/masktake/#batch)
+
+Prepare multiple screenshots for a bug report, tutorial or support case without uploading them. [Try three fictional tickets](https://najeebulhussan.github.io/masktake/#batch).
+
+1. Select **Batch → Choose images** or drop multiple PNG, JPEG or WebP images into the editor. The Chrome popup has a **Batch screenshots** shortcut.
+2. Choose **Scan all** in the full build. The local English OCR model looks for common emails, IPv4 addresses and long numbers. You can also draw covers manually. A cancelled batch scan applies no new masks.
+3. To cover the same area on every screenshot, select a mask and choose **Copy this mask to all images**. It uses relative coordinates. Check the placement on each layout. Each image has its own undo and redo history.
+4. Inspect each image, use opaque covers for private details and choose **Approve and next**. Changing a mask clears that image’s approval. An image with no masks or a cosmetic effect requires a separate confirmation.
+5. **Download ZIP** becomes available after all images are reviewed. It contains flattened, numbered PNGs such as `masktake-01.png`. Source files, original names, layer names and edit history stay out of the archive. Inspect the files before sharing them.
+
+**Batch limits.** Up to 20 images, 64 MB of source files and 32 megapixels combined after resizing. The editor scales the long edge to at most 1920 pixels, uses a white background for transparency and treats each input as a still image. Split larger sets. Closing or replacing the batch discards its in-memory edits.
+
+## Editing a single image or video
 
 **Five styles.** Draw a mask and choose Ink, Stripe, Paper, Blur or Mosaic. Set the intensity of Blur and Mosaic independently for each layer. The effects are rendered into PNG, GIF and WebM files. They also work on fixed masks in live recordings.
 
@@ -67,7 +82,7 @@ Already recorded? Drop a video into the editor. You can also paste a screenshot 
 | WebM | A longer walkthrough | VP8, silent, up to 120 seconds per export. Live recording stops at 60 seconds. |
 | PNG | A screenshot of the current frame | Flattened covers without editor handles. |
 
-The GIF option targets [GitHub's attachment limit](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files). If the lowest settings still exceed the budget, the editor asks you to shorten the clip. Maximum output edge is 1920 pixels. Video imports depend on the codecs your browser can decode.
+The GIF option targets [GitHub's attachment limit](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files). If the lowest settings still exceed the budget, the editor asks you to shorten the clip. Maximum output edge is 1920 pixels. Video imports depend on the codecs your browser can decode. Batch mode has its own ZIP export with one PNG per reviewed image.
 
 ## Keyboard shortcuts
 

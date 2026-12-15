@@ -10,6 +10,12 @@ This optional Manifest V3 extension opens the offline editor and adds temporary 
 4. Check the result, scroll and verify it again before you capture. Select **Open Masktake editor** to open the recorder. Choose the original tab as your source.
 5. Click **Remove page masks** on the original tab or reload that page to remove its covers. To uninstall, use **Remove** in the extensions manager.
 
+## Batch screenshots
+
+Choose **Batch screenshots** to open a local image picker in the extension editor. Try the three sample tickets or choose a set of up to 20 images. Click **Scan all**, inspect each image and approve it. Use **Download ZIP** to save numbered, flattened PNGs. The shortcut opens only the editor and never captures a tab. For sensitive data use Ink, Stripe or Paper and inspect every image.
+
+To update an existing unpacked install, replace its files with the contents of the new ZIP and select **Reload** on the Masktake card in `chrome://extensions`. The popup version follows the installed manifest.
+
 ## Editor tools
 
 The GitHub release includes a local English OCR worker and an image patch tracker. The moving car sample opens with an adjustable blur. Use Re-track to follow the plate from the first frame. Choose an opaque mask for private information. In the editor, select Screenshot and Scan text to see three editable examples. Select Moving badge and Track forward to see tracking. The editor can miss sensitive fields. Check every result.

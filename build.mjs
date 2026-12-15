@@ -11,6 +11,7 @@ const bundle = (names) =>
     .join('\n\n');
 const js = bundle([
   'core',
+  'archive',
   'motion',
   'tracker',
   'privacy',
@@ -20,6 +21,7 @@ const js = bundle([
   'coast',
   'app',
   'assist',
+  'batch',
   'controls',
 ]);
 const template = read('shell.html').replace('/*styles*/', () => read('studio.css'));

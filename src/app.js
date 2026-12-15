@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const icons = {
+  batch: 'M3 5h14v12H3zM7 21h14V9M6 14l3-4 3 3 2-2 3 3M13 8h.1',
+  check: 'M5 12l4 4L19 6',
   zoom: 'M16 9A7 7 0 1 1 2 9a7 7 0 1 1 14 0M14 14l7 7M9 6v6M6 9h6',
   eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   car: 'M3 18V11L6 5H18L21 11V18H3 M3 11H21M6 14H8M16 14H18M5 18V20M19 18V20',
@@ -271,6 +273,7 @@ function snapshot() {
   return { masks: structuredClone(masks), selected, style };
 }
 function remember(before = snapshot()) {
+  resetReview();
   stopComparing();
   history.push(before);
   if (history.length > 80) history.shift();
@@ -283,6 +286,7 @@ function syncHistory() {
 }
 function restore(stack, other) {
   if (!stack.length || drag || live?.movie) return;
+  resetReview();
   other.push(snapshot());
   ({ masks, selected, style } = stack.pop());
   refresh();
@@ -364,6 +368,7 @@ function pick(i) {
   updateKeys();
   if (masks[i]) style = masks[i].style;
   syncTools();
+  syncBatch();
   outline();
   [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
   buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
@@ -649,6 +654,7 @@ function setSource(next) {
   $('toast').hidden = true;
   $('toast').textContent = '';
   src = next;
+  if (!next.batchItem) batch = null;
   thumbnails = [];
   history = [];
   future = [];
@@ -660,7 +666,10 @@ function setSource(next) {
   serial = masks.length;
   selected = masks.length ? 0 : -1;
   style = 'stripe';
-  const [w, h] = fit(src.w, src.h, 1920);
+  if (next.batchItem) {
+    ({ masks, selected, style, serial, history, future } = batch.items[batch.index]);
+  }
+  const [w, h] = next.batchItem ? [src.w, src.h] : fit(src.w, src.h, 1920);
   view.width = w;
   view.height = h;
   $('surface').style.width =
@@ -714,10 +723,20 @@ function replaceOK() {
     !live &&
     !busy &&
     !drag &&
-    (src.demo || confirm('Replace this clip? Unsaved edits will be lost.'))
+    (src.demo ||
+      confirm(
+        batch
+          ? 'Replace this batch? Unsaved edits to all images will be lost.'
+          : 'Replace this clip? Unsaved edits will be lost.',
+      ))
   );
 }
 $('example').onclick = () => {
+  if (batch) {
+    if (!busy && !drag && confirm('Close this batch? Unsaved edits to all images will be lost.'))
+      openCar(false);
+    return;
+  }
   if (!src.demo) {
     if (replaceOK()) openCar();
   } else $(src.demo + 'Demo').click();
@@ -802,16 +821,16 @@ $('open').onclick = () => {
   }
 };
 $('file').onchange = (e) => {
-  ingest(e.target.files[0]);
+  importSelection(e.target.files);
   e.target.value = '';
 };
 document.ondragover = (e) => e.preventDefault();
 document.ondrop = (e) => {
   e.preventDefault();
-  if (!document.querySelector('dialog[open]')) ingest(e.dataTransfer.files[0]);
+  if (!document.querySelector('dialog[open]')) importSelection(e.dataTransfer.files);
 };
 document.onpaste = (e) => {
-  if (!document.querySelector('dialog[open]')) ingest(e.clipboardData.files[0]);
+  if (!document.querySelector('dialog[open]')) importSelection(e.clipboardData.files);
 };
 
 function previewExcerpt() {
@@ -879,7 +898,8 @@ $('useText').onclick = () => {
 function syncLive() {
   const active = !!live,
     recording = !!live?.movie;
-  for (const id of ['open', 'log', 'capture', 'example', 'export']) $(id).disabled = active;
+  for (const id of ['open', 'log', 'capture', 'example', 'export', 'batchOpen'])
+    $(id).disabled = active;
   $('live').hidden = !active;
   $('start').textContent = recording ? 'Stop recording' : 'Start recording';
   $('discard').hidden = recording;

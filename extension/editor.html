@@ -1197,7 +1197,7 @@ progress {
     padding: 6px 14px;
   }
   #layers {
-    max-height: 108px;
+    max-height: 138px;
   }
   #keyHint {
     display: none;
@@ -1397,6 +1397,267 @@ progress {
   #outputActions a {
     flex-basis: 100%;
   }
+}
+/* Screenshot queue */
+#batchOpen {
+  background: #f3f1ff;
+  color: #473592;
+  border-color: #dacfff;
+}
+#batchOpen:hover {
+  background: #ebe6ff;
+}
+#batchDialog > .row:first-child svg {
+  height: 28px;
+  width: 28px;
+  color: #6353ba;
+}
+#batchDialog .row:last-child button {
+  flex: 1;
+  white-space: nowrap;
+}
+#batchDialog .hint {
+  margin: 15px 0 20px;
+}
+#chooseBatch,
+#batchPanel button,
+#repeatMask {
+  width: 100%;
+}
+#queue {
+  padding: 13px 18px 0;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(110deg, #f5f4ff, #f3f6fc);
+}
+#queue > .row > svg {
+  color: #6353ba;
+}
+#queue strong {
+  font-size: 15px;
+  letter-spacing: -0.42px;
+}
+#batchScan {
+  background: #222032;
+  color: white;
+  border: 0;
+  padding: 0 14px;
+  height: 34px;
+}
+#batchScan:hover {
+  background: #423a72;
+}
+#batchTabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 14px;
+  margin: 0 -4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#batchTabs button {
+  flex: none;
+  border: 1px solid #dbdae4;
+  color: #444454;
+  min-width: 106px;
+  padding: 0 11px;
+  height: 37px;
+  gap: 7px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#batchTabs button svg {
+  width: 15px;
+}
+#batchTabs button span {
+  font-weight: 400;
+  font-size: 12px;
+}
+#batchTabs button[aria-pressed='true'] {
+  border-color: #7461e8;
+  color: #43338e;
+  box-shadow: 0 0 0 2px #dfd7ff;
+  background: #fff;
+}
+#batchTabs button.done {
+  color: #34571f;
+  background: #edfad7;
+}
+#batchTabs button.done svg {
+  stroke-width: 3;
+}
+#batchMeter {
+  width: 100%;
+  height: 7px;
+  margin: 14px 0 12px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ebedf3;
+  accent-color: #594aca;
+}
+#batchMeter::-webkit-progress-bar {
+  background: #ebedf3;
+}
+#batchMeter::-webkit-progress-value {
+  background: #6857d4;
+  border-radius: 8px;
+}
+#batchCount {
+  font-size: 13px;
+  color: #56516f;
+}
+#batchPanel .hint {
+  margin-bottom: 14px;
+  color: #52546a;
+}
+#batchPanel button {
+  height: 42px;
+  margin-top: 9px;
+}
+#batchPanel button:disabled {
+  background: #eceef2;
+  color: #666978;
+  opacity: 1;
+  cursor: default;
+  border-color: transparent;
+}
+#batchPanel .footnote {
+  margin-top: 10px;
+}
+#repeatMask {
+  height: 34px;
+  font-size: 13px;
+  background: #f4f3ff;
+  border-color: #dbd5fd;
+  color: #4b3c9b;
+  margin-top: 8px;
+}
+#repeatMask:hover {
+  background: #eae6ff;
+}
+@media (max-width: 1040px) {
+  .local {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  #batchOpen span {
+    display: none;
+  }
+  nav button {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 540px) {
+  #queue {
+    padding: 8px 10px 0;
+  }
+  #queue > .row {
+    gap: 4px;
+  }
+  #queue > .row > svg {
+    display: none;
+  }
+  #queue strong {
+    font-size: 13px;
+  }
+  #batchScan {
+    font-size: 12px;
+    padding: 0 8px;
+    gap: 5px;
+  }
+  #batchTabs {
+    padding: 6px 4px 10px;
+  }
+  #batchTabs button {
+    min-width: 86px;
+    padding: 0 6px;
+    gap: 5px;
+  }
+  #batchOpen {
+    padding: 0 6px;
+  }
+  #batchDialog {
+    padding: 20px;
+  }
+  #batchDialog .row:last-child button {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 406px) {
+  #batchOpen,
+  #help,
+  #log {
+    width: 27px;
+    padding: 0;
+    border: none;
+  }
+  .brand svg {
+    width: 23px;
+  }
+  nav button#open,
+  nav button#capture {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 360px) {
+  nav {
+    gap: 2px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .brand svg {
+    width: 20px;
+  }
+  nav button#open,
+  nav button#capture {
+    padding: 0 4px;
+  }
+}
+#examples #batchDemo {
+  color: #4e38ae;
+  background: #e9e6ff;
+}
+#examples #batchDemo:hover {
+  background: #ddd8ff;
+}
+@media (max-width: 540px) {
+  #batchDemo {
+    grid-column: 1/-1;
+  }
+}
+@media (min-width: 981px) and (max-height: 890px) {
+  #batchPanel {
+    padding: 12px 15px;
+  }
+  #batchPanel .hint {
+    margin: 8px 0;
+  }
+  #batchPanel button {
+    margin-top: 7px;
+    height: 38px;
+  }
+  #batchMeter {
+    margin: 9px 0;
+  }
+  #batchPanel .footnote {
+    margin-top: 7px;
+  }
+  #layers {
+    gap: 4px;
+  }
+  #layers .layer {
+    padding: 2px 5px;
+  }
+  #layers .layer button {
+    height: 32px;
+  }
+  #layers {
+    max-height: 122px;
+  }
 }</style>
 </head>
 <body>
@@ -1406,9 +1667,10 @@ progress {
   <div class="spacer"></div>
   <button id="help" class="plain" aria-label="Guide"><i data-icon="help"></i><span>Guide</span></button>
   <button id="log" title="Redact a text excerpt" aria-label="Redact text"><i data-icon="text"></i><span>Text</span></button>
+  <button id="batchOpen" title="Batch screenshots" aria-label="Batch screenshots"><i data-icon="batch"></i><span>Batch</span></button>
   <button id="open"><i data-icon="folder"></i>Import<span class="desktop"> file</span></button>
   <button id="capture" class="dark"><i data-icon="record"></i>Record<span class="desktop"> screen</span></button>
-  <input type="file" id="file" accept="video/*,image/jpeg,image/png,image/webp" hidden>
+  <input type="file" id="file" multiple accept="video/*,image/jpeg,image/png,image/webp" hidden>
 </nav></header>
 <main>
 <section class="editor">
@@ -1418,7 +1680,17 @@ progress {
     <button id="terminalDemo" class="mini">Terminal</button>
     <button id="imageDemo" class="mini">Screenshot</button>
     <button id="motionDemo" class="mini">Moving badge</button>
+    <button id="batchDemo" class="mini"><i data-icon="batch"></i>Batch review</button>
   </div>
+  <section id="queue" hidden aria-label="Screenshot batch">
+    <div class="row">
+      <i data-icon="batch"></i><strong id="batchLabel">Screenshot batch</strong>
+      <span class="spacer"></span>
+      <button id="batchScan" class="mini"><i data-icon="scan"></i>Scan all</button>
+      <button id="batchRemove" class="plain square" aria-label="Remove current image" title="Remove current image"><i data-icon="delete"></i></button>
+    </div>
+    <div id="batchTabs" role="group" aria-label="Choose an image"></div>
+  </section>
   <div class="bar">
     <i data-icon="film"></i><strong id="name">deploy-preview.webm</strong>
     <span id="demoTag">Demo</span><span class="spacer"></span>
@@ -1490,6 +1762,7 @@ progress {
       <button id="lockMask" class="plain"><i data-icon="lock"></i><span>Lock</span></button>
       <button id="adjust" class="plain" aria-expanded="false" aria-controls="coords"><i data-icon="sliders"></i>Size</button>
     </div>
+    <button id="repeatMask" hidden><i data-icon="copy"></i>Copy this mask to all images</button>
     <div id="coords" hidden>
       <label>X<input type="number" id="boxX" aria-label="Left in pixels" min="0"></label>
       <label>Y<input type="number" id="boxY" aria-label="Top in pixels" min="0"></label>
@@ -1511,6 +1784,14 @@ progress {
       <p id="keyHint" hidden>Seek, then move or resize this mask to add a keyframe.</p>
     </div>
   </section>
+  <section id="batchPanel" class="panel" hidden aria-label="Batch review">
+    <div class="row"><h2>Review</h2><span class="spacer"></span><span id="batchCount" role="status"></span></div>
+    <progress id="batchMeter" aria-label="Images reviewed"></progress>
+    <p id="batchHint" class="hint"></p>
+    <button id="approve" class="primary"><i data-icon="check"></i><span>Approve and next</span></button>
+    <button id="zipBatch" class="dark" disabled><i data-icon="download"></i>Download ZIP</button>
+    <p class="footnote">Flattened PNGs · Numbered filenames</p>
+  </section>
   <section class="panel export">
     <div class="row"><h2>Export</h2><span class="spacer"></span><span class="quiet" id="outSize"></span></div>
     <div class="switch" id="formats">
@@ -1526,7 +1807,15 @@ progress {
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i>Reload demo</button><span class="spacer"></span><span>Masktake v0.4.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.5.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<dialog id="batchDialog" aria-labelledby="batchTitle">
+  <div class="row"><i data-icon="batch"></i><h2 id="batchTitle">Batch screenshots</h2></div>
+  <p>Find common private details, edit each image and save the reviewed set in one ZIP.</p>
+  <button id="chooseBatch" class="primary"><i data-icon="folder"></i>Choose images</button>
+  <input id="batchFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  <p class="hint">Up to 20 PNG, JPEG or WebP files · 64 MB combined · 32 megapixels after resizing. Each image is limited to a 1920 px edge. Processing stays on this device.</p>
+  <div class="row"><button id="batchCancel">Cancel</button><button id="tryBatch">Try 3 samples</button></div>
+</dialog>
 <dialog id="analysis">
   <h2 id="analysisTitle">Checking the image</h2>
   <progress id="analysisProgress" max="1"></progress>
@@ -1550,6 +1839,7 @@ progress {
   <p><b>Choose an effect</b><br>Ink, Stripe and Paper paint opaque covers. Blur and Mosaic leave visual information behind. Use an opaque cover for secrets. Use Zoom for fine adjustments, Size to enter editor pixel coordinates, Duplicate to copy a path and Lock to prevent accidental changes.</p>
   <p><b>Try the moving car</b><br>Use Original to see the fictional plate, then return to the edited view. Re-track runs the tracker from the beginning of the sample. The initial path is prepared. Original is available only for built-in examples.</p>
   <p><b>Scan a screenshot</b><br>Use <b>Scan text</b> in the full build to look for email addresses, IPv4 addresses and long numbers. Check each suggested mask. The English model can miss text. Draw additional masks as needed.</p>
+  <p><b>Batch screenshots</b><br>Choose Batch, drop multiple images or try the three samples. Scan all in the full build, then inspect each image. Copy a selected mask to the same relative area on every image. Approve each image to unlock the ZIP. Changing a mask resets that image’s review. The ZIP contains numbered, flattened PNG files.</p>
   <p><b>Follow a moving object</b><br>Place a mask around a distinct detail with a little extra space. Choose <b>Track forward</b> to create editable points up to the next keyframe or trim end, for up to 30 seconds. Inspect every frame. If tracking stops, reposition the mask manually.</p>
   <p><b>3. Check the whole clip</b><br>For a moving mask, select it and choose <b>Set keyframe</b>. Seek to a later time, then move or resize the mask. It travels in a straight line between keyframes. Add more points at changes in direction. Live masks remain fixed while recording. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
   <p>Use the comma and period keys to step at the chosen output rate. Preview speed has no effect on exports. Use Space to play, Delete to remove a selected mask, arrows to move it and Shift + arrows to resize it. Use Ctrl / ⌘ + Z to undo.</p>
