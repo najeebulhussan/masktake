@@ -5,7 +5,7 @@ const program = $('program');
 const programPen = program.getContext('2d', { alpha: false });
 const streamLocked = () => !!(live?.movie || live?.feed?.showing);
 function newOutput(rehearsal = false) {
-  return { rehearsal, showing: false, target: null, started: null };
+  return { rehearsal, showing: false, target: null, started: null, matches: new WeakMap() };
 }
 function outputReady(feed) {
   const target = feed.target;
@@ -79,13 +79,13 @@ function syncOutput() {
   $('streamBar').hidden = $('streamPanel').hidden = !feed;
   document.querySelector('.panel.export').hidden = !!feed || !!batch;
   $('stream').setAttribute('aria-pressed', !!feed);
+  syncFollow();
   if (!feed) return;
   const ready = outputReady(feed);
   const showing = feed.showing;
   $('streamBar').classList.toggle('sending', showing);
   $('streamStatus').textContent = showing ? 'Feed live' : ready ? 'Shield on' : 'Standby';
   $('streamType').textContent = feed.rehearsal ? 'Rehearsal' : 'Screen';
-  $('feedToggle').disabled = !ready;
   $('feedToggle').replaceChildren(
     icon(showing ? 'shield' : 'play'),
     showing ? 'Hide feed' : 'Show feed',
@@ -102,9 +102,6 @@ function syncOutput() {
     : ready
       ? 'Capture only “Masktake Output” in OBS or your call. Check the standby screen, then choose Show feed.'
       : 'Place masks, then open a separate window for OBS or a video call. It starts with the shield on.';
-  $('hint').textContent = showing
-    ? 'Masks are locked. Hide the feed to edit them.'
-    : 'Edit masks here while the feed is hidden. Keep your source layout fixed.';
   updateUptime(feed);
 }
 function updateUptime(feed) {
@@ -128,6 +125,8 @@ function endOutput(session) {
   const feed = session.feed;
   if (!feed) return;
   clearInterval(feed.animation);
+  if (feed.sample) feed.sample.canvas.width = 1;
+  feed.matches = new WeakMap();
   const target = feed.target;
   feed.target = null;
   feed.showing = false;
@@ -148,6 +147,7 @@ function endOutput(session) {
 function sendOutputFrame(session) {
   const feed = session.feed;
   if (!feed?.showing) return;
+  if (lostFollower(feed) || feed.interrupted) return hideOutput(feed);
   if (!outputReady(feed)) return loseOutput(feed, feed.target);
   if (ctx.isContextLost() || programPen.isContextLost()) {
     finishLive('Output stopped because the preview was interrupted.');
@@ -240,6 +240,7 @@ $('feedToggle').onclick = () => {
     feed = session?.feed;
   if (!feed || busy || drag) return;
   if (feed.showing) return hideOutput(feed);
+  if (lostFollower(feed) || feed.interrupted) return;
   if (!outputReady(feed)) return loseOutput(feed, feed.target);
   if (!feed.rehearsal) {
     const track = session.stream.getVideoTracks()[0];
@@ -312,8 +313,7 @@ function streamRehearsal() {
     if (!session.feed.showing && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     try {
       draw();
-      render();
-      sendOutputFrame(session);
+      renderOutputSource(session);
     } catch {
       finishLive('Rehearsal stopped.');
     }

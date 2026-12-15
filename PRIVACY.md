@@ -1,6 +1,6 @@
 # Masktake privacy policy
 
-Effective December 15, 2026 · Version 0.7.0
+Effective December 15, 2026 · Version 0.8.0
 
 Masktake is an open-source editor and optional Chrome extension maintained by najeebulhussan. It processes your inputs on your device to cover private details for an export. The maintainer does not receive, sell or share your screen, files, recognized text or page contents. No account, tracking ID, ad service or analytics service is used.
 
@@ -16,13 +16,15 @@ The browser shows a screen picker. The chosen screen, tab or window is visible t
 
 Stream uses the same video-only screen picker as recording. The rehearsal renders fictional data and requires no screen access. The separate Masktake Output window starts with a standby image or black screen. Show feed copies the edited canvas to that window and locks the masks. Hide feed restores the shield while the editor continues to receive the selected screen. A muted capture track hides the feed. A change of source dimensions ends the session. Closing the output leaves the local preview active until you end the session or stop screen sharing.
 
+Live Follow is optional. It compares a small grayscale sample for each of up to three selected targets with nearby pixels on incoming frames. Samples stay in session memory and are excluded from editing history. No biometric identification or online inference is involved. Masks use a small extra margin. An unsuccessful match hides the viewer until you check the target or stop following it and explicitly resume. A false match can still leave a detail visible. Always check the output.
+
 Only share the Masktake Output window. The editor, desktop and source can expose sensitive information. The app does not record the live output, request microphone access, connect to a streaming platform or collect stream keys. Any meeting or broadcasting app you use controls transmission, audio, recording and retention. Masktake cannot stop those apps or withdraw frames they have received. Check the broadcaster preview, use opaque masks and hide the feed before scrolling or rearranging windows. End the broadcast separately.
 
 ## During a recording
 
 The app requests video only. The captured stream supplies frames to a local canvas. The video encoder receives a second canvas after the selected effects have been painted. Editable masks are locked while a take is in progress. If the delivered frame dimensions change, the take stops before the new frame is painted. Other changes such as zooming, switching tabs within a window or scrolling can move information out of the covered rectangles without changing those dimensions.
 
-Live covers remain fixed. During review you can add keyframes manually or use Track forward. The tracker compares a selected image patch with nearby pixels. Fast motion, similar objects, occlusion and changes in scale can cause drift or a lost target. No face identification is performed. Add generous margins, especially around shadows, cursor tooltips and auto-complete panels. Masktake cannot tell whether you covered the right area. Use fake data whenever practical.
+Covers remain fixed while recording. During review you can add keyframes manually or use Track forward. The tracker compares a selected image patch with nearby pixels. Fast motion, similar objects, occlusion and changes in scale can cause drift or a lost target. No face identification is performed. Add generous margins, especially around shadows, cursor tooltips and auto-complete panels. Masktake cannot tell whether you covered the right area. Use fake data whenever practical.
 
 ## Opaque covers, blur and mosaic
 

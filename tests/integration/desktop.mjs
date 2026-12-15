@@ -252,7 +252,7 @@ async function run(scale, kind) {
         await main.goto(new URL('dist/Masktake.html', root).href);
         editor = main;
       }
-      await verifyScreenOutput(editor);
+      await verifyScreenOutput(editor, false, site);
       await verifyRecording(editor, scale, kind);
       const suite = await context.newPage();
       suite.on('console', (m) => {

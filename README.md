@@ -1,8 +1,8 @@
 # Masktake
 
-**Mask a live screen for OBS or video calls, or cover private details in recordings and screenshots.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
+**Blur a moving detail on a live screen, in a recording or on a screenshot.** Share a separate masked window in OBS or a video call. Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
 
-[**Try live output**](https://najeebulhussan.github.io/masktake/#stream) · [**Try video scan**](https://najeebulhussan.github.io/masktake/#scan) · [**Try batch review**](https://najeebulhussan.github.io/masktake/#batch) · [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
+[**Try Live Follow**](https://najeebulhussan.github.io/masktake/#follow) · [**Try live output**](https://najeebulhussan.github.io/masktake/#stream) · [**Try video scan**](https://najeebulhussan.github.io/masktake/#scan) · [**Try batch review**](https://najeebulhussan.github.io/masktake/#batch) · [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
 
 [**Download offline editor**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Download Chrome extension](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake-Chrome.zip) · [Installation](extension/README.md) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
@@ -16,6 +16,7 @@ The standalone editor runs without an account, server or installation. The six-s
 
 | Open a demo | Try this | What to check |
 | --- | --- | --- |
+| [Live Follow](https://najeebulhussan.github.io/masktake/#follow) | **Open output** → **Show feed** → **Test loss** | The blur follows the plate. When the plate disappears, the viewer returns to standby. |
 | [Live output](https://najeebulhussan.github.io/masktake/#stream) | **Open output** → **Show feed** → **Esc** | Watch the separate window switch between the shield and the edited feed. Rehearsal uses fictional data. |
 | [Video scan](https://najeebulhussan.github.io/masktake/#scan) | Choose **Scan video**, click a timestamp, then **Blur all** | Check all three delivery updates, undo the covers and try masking one location with **+**. |
 | [Batch review](https://najeebulhussan.github.io/masktake/#batch) | Click **Scan all**, inspect each sample, approve the set and download the ZIP | The three tickets have different contact details. Check every field, including anything OCR missed. |
@@ -24,6 +25,23 @@ The standalone editor runs without an account, server or installation. The six-s
 | Moving badge | Select **Track forward** and press Play | The cover follows the badge. Seek and adjust points if needed. |
 | Terminal | Select **Export GIF** | The email and sample token are hidden in the downloaded animation. |
 
+## Live Follow
+
+[**Try the live car demo**](https://najeebulhussan.github.io/masktake/#follow) or choose **Stream → Try Live Follow**. The car starts with a blur over its fictional license plate. Only the starting position is supplied. The tracker finds the plate in each new frame on your device.
+
+[![Live Follow tracking the plate of an orange car. The editor has a tracking guide and the viewer has only the blurred video.](docs/live-follow.png)](https://najeebulhussan.github.io/masktake/#follow)
+
+**Test the shield.** Open the output, choose **Show feed**, then **Test loss**. The demo briefly blocks the camera view and holds the car still for recovery. Check that the viewer switches to standby. Choose **Reacquire** to restart tracking. The viewer stays hidden until you choose **Show feed** again.
+
+**On your own screen**
+
+1. Choose **Stream → Choose source**. Keep the detail still while you draw a rectangle around it. Include distinctive edges and a little space on all sides.
+2. Select **Follow motion** below the preview. Repeat for up to three independent targets. Other masks stay fixed. Blur is the default. Use an opaque style for sensitive details.
+3. Move the target slowly and check the editor guide. It appears only in the editor. Follow the [output setup](#live-output-for-obs-and-video-calls) to share the viewer window.
+4. If a match fails, the output switches to the shield before that frame is sent. Select each layer marked **Check**, move or resize the mask if needed and choose **Reacquire**. To keep a mask in one place, choose **Make fixed**. Verify all positions before showing the feed.
+
+The tracker compares nearby pixels with the original sample. It can follow changes in position at a similar size. Fast jumps, low contrast, repeated patterns, rotation, resizing and obstructions can cause a missed or incorrect match. An incorrect match can expose the target without triggering the shield. Repositioning a followed mask, restoring edit history or losing the source signal requires a new check. Use fictional data when possible. Live Follow works in **Stream**. **Record screen** keeps masks fixed during capture.
+
 ## Live output for OBS and video calls
 
 [Rehearse with a fictional dispatch screen](https://najeebulhussan.github.io/masktake/#stream). Press **Open output**, allow the pop-up if asked, then choose **Show feed** in the editor. Watch the second window and press **Esc** in either Masktake window to hide it behind a standby screen. End the rehearsal before selecting a real source.
@@ -31,7 +49,7 @@ The standalone editor runs without an account, server or installation. The six-s
 [![Masktake live rehearsal with three blurred fields, the viewer monitor and Hide feed control](docs/live-output.png)](https://najeebulhussan.github.io/masktake/#stream)
 
 1. In desktop Chrome or Edge, choose **Stream → Choose source**. Pick the narrowest tab or window you can. The editor preview contains your source, including any areas you have yet to mask.
-2. Draw fixed masks. Blur is the default. For sensitive content use Ink, Paper or Stripe. Choose a canvas and a shield, then **Open output**. The new **Masktake Output** window starts with the shield on.
+2. Draw masks and optionally turn on [Live Follow](#live-follow). Blur is the default. For sensitive content use Ink, Paper or Stripe. Choose a canvas and a shield, then **Open output**. The new **Masktake Output** window starts with the shield on.
 3. In OBS, add a [Window Capture source](https://obsproject.com/kb/window-capture-sources) targeting **Masktake Output**. On Windows set **Window Match Priority** to **Window title must match**. Crop browser borders if needed. For a video call, share only that window. Keep the editor, source and desktop out of the broadcast.
 4. Check the shield in your broadcaster preview, then click **Show feed** in Masktake. Check the edited feed before starting your broadcast. Configure audio and start streaming in OBS. **Feed live** means the local output window is showing edited video. Masktake has no platform login, stream key or direct RTMP connection.
 5. Choose **Hide feed** or press **Esc** with either Masktake window focused before moving content or editing masks. The output switches to **Be right back** or black. The source continues in the editor. Recheck the masks and explicitly resume.
@@ -40,7 +58,7 @@ The standalone editor runs without an account, server or installation. The six-s
 Output canvases support 1280 × 720, 1920 × 1080, vertical 720 × 1280 and the editor source size up to a 1920-pixel edge. The frame fits inside the canvas with black bars when proportions differ. The window size, device scale and broadcaster determine the actual captured resolution. Double-click the viewer for full screen. Exiting full screen activates the shield. Keep both windows open and test the result on your device. Minimizing windows or browser throttling can freeze video.
 
 > [!IMPORTANT]
-> Live output has no recording timer or saved replay. Masks stay fixed while the feed is visible. Scrolling, notifications or layout changes can reveal details. No automatic text scanning or tracking runs on live frames. The shield cannot recall frames already sent, hide the broadcaster’s other sources or mute its audio. Rehearse with fake data first.
+> Live output has no recording timer or saved replay. Only masks with Follow motion enabled can move. Scrolling, notifications or layout changes can reveal details. Live output does not scan text. The shield cannot recall frames already sent, hide the broadcaster’s other sources or mute its audio. Rehearse with fake data first.
 
 ## Scan a recording
 
@@ -71,7 +89,7 @@ Prepare multiple screenshots for a bug report, tutorial or support case without 
 
 ## Editing a single image or video
 
-**Blur is the default in 0.6.1.** New projects start with Blur selected. Drawing, Add, Scan text, Scan all and video scan actions use the current style. Choose Ink, Stripe, Paper or Mosaic to switch. Select an existing layer to edit it and reuse its style. Set the intensity of Blur and Mosaic independently for each layer. The effects are rendered into PNG, GIF and WebM files. They also work on fixed masks in live recordings.
+**Blur is the default.** New projects start with Blur selected. Drawing, Add, Scan text, Scan all and video scan actions use the current style. Choose Ink, Stripe, Paper or Mosaic to switch. Select an existing layer to edit it and reuse its style. Set the intensity of Blur and Mosaic independently for each layer. The effects are rendered into PNG, GIF and WebM files. They also work on fixed masks in live recordings.
 
 > [!WARNING]
 > Blur and Mosaic can leave information recognizable. For private text, credentials or identifying details, choose Ink, Stripe or Paper. **Use solid masks** converts unlocked cosmetic effects to Ink. Locked effects and pixels already baked into a recording are unaffected.
@@ -84,7 +102,7 @@ Prepare multiple screenshots for a bug report, tutorial or support case without 
 
 **Offline screenshot OCR.** The release downloads and live demo include a local English Tesseract model. Paste or import a still image to scan for common emails, IPv4 addresses and long numbers. New masks appear as editable layers. Scans stop at 100 matches. The matcher can miss information, including names and credentials.
 
-**Track forward.** Place a mask around a distinctive part of an object, leaving some extra space. Start tracking at the current playhead. The tracker samples up to 12 positions per second, stopping at the next existing keyframe, the trim end or 30 seconds. It follows translation only. Fast movement, repeated patterns, resizing and occlusion may break the match. Correct the path manually and check the entire export. Live masks stay fixed.
+**Track forward.** Place a mask around a distinctive part of an object, leaving some extra space. Start tracking at the current playhead. The tracker samples up to 12 positions per second, stopping at the next existing keyframe, the trim end or 30 seconds. It follows translation only. Fast movement, repeated patterns, resizing and occlusion may break the match. Correct the path manually and check the entire export. Masks stay fixed during recording. For a live presentation, use [Live Follow](#live-follow).
 
 ### Other tools
 
