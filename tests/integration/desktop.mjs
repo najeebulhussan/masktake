@@ -35,16 +35,8 @@ const key = (keys) => execFileSync('xdotool', ['key', '--clearmodifiers', keys])
 async function popupAction(page) {
   await page.bringToFront();
   await delay(350);
-  console.log(
-    'Focused window',
-    execFileSync('xdotool', ['getwindowfocus', 'getwindowname'], { encoding: 'utf8' }).trim(),
-  );
   key('alt+shift+m');
   await delay(700);
-  console.log(
-    'Popup focus',
-    execFileSync('xdotool', ['getwindowfocus', 'getwindowname'], { encoding: 'utf8' }).trim(),
-  );
   key('Return');
   await delay(450);
   key('Escape');
@@ -55,28 +47,12 @@ async function coveredRatio(page) {
   for (let i = 0; i < data.length; i += 4) {
     if (data[i] === 21 && data[i + 1] === 21 && data[i + 2] === 34) covered++;
   }
-  console.log('Center color', [
-    ...data.slice(Math.floor(data.length / 8) * 4, Math.floor(data.length / 8) * 4 + 3),
-  ]);
-  if (!covered)
-    console.log(
-      'Highlight state',
-      await page.evaluate(() => ({
-        background: getComputedStyle(
-          document.querySelector('#address'),
-          '::highlight(masktake-local-cover)',
-        ).backgroundColor,
-        matched: CSS.highlights.get('masktake-local-cover')?.size,
-        overlay: document.querySelector('[data-masktake-covers]')?.getBoundingClientRect().toJSON(),
-        focus: document.hasFocus(),
-      })),
-    );
   return (covered * 4) / data.length;
 }
 async function expectCover(page, enabled, label) {
   const ratio = await coveredRatio(page);
   console.log(label, 'covered pixels', ratio.toFixed(3));
-  assert.ok(enabled ? ratio > 0.8 : ratio < 0.05, label);
+  assert.ok(enabled ? ratio > 0.99 : ratio < 0.01, label);
 }
 async function verifyExtension(context, site) {
   await expectCover(site, false, 'Unmasked on load');
@@ -93,6 +69,9 @@ async function verifyExtension(context, site) {
   await expectCover(site, true, 'Re-enabled');
   await site.reload();
   await expectCover(site, false, 'Cleared by reload');
+  await site.evaluate(() => scrollTo(0, 0));
+  await popupAction(site);
+  await expectCover(site, true, 'Ready to record');
   // On a restricted page the only enabled action opens the offline editor.
   const restricted = await context.newPage();
   await restricted.goto('chrome://version/');
@@ -128,15 +107,11 @@ async function verifyRecording(editor, scale, kind) {
   await editor.locator('#add').click();
   await editor.locator('#styles [data-value="ink"]').click();
   await editor.locator('#start').click();
-  await editor
-    .waitForFunction(
-      () => document.querySelector('#start').textContent === 'Stop recording',
-      null,
-      { timeout: 4000 },
-    )
-    .catch(async () => {
-      assert.equal(await editor.locator('#start').textContent(), 'Stop recording');
-    });
+  await editor.waitForFunction(
+    () => document.querySelector('#start').textContent === 'Stop recording',
+    null,
+    { timeout: 4000 },
+  );
   await delay(1600);
   assert.ok(await editor.locator('#add').isDisabled(), 'editor must lock masks during recording');
   await editor.locator('#start').click();
@@ -150,7 +125,8 @@ async function verifyRecording(editor, scale, kind) {
   await editor.locator('#formats [data-value="webm"]').click();
   await editor.locator('#export').click();
   await editor.locator('#save').waitFor({ state: 'visible' });
-  const checked = await editor.locator('#output video').evaluate(async (video) => {
+  const rawHeight = await editor.locator('#view').evaluate((c) => c.height);
+  const checked = await editor.locator('#output video').evaluate(async (video, sourceHeight) => {
     const wait = (event) =>
       new Promise((ok, fail) => {
         video.addEventListener(event, ok, { once: true });
@@ -169,11 +145,32 @@ async function verifyRecording(editor, scale, kind) {
       ctx.drawImage(video, 0, 0);
       const rgb = (x) =>
         Array.from(ctx.getImageData(canvas.width * x, canvas.height * 0.5, 1, 1).data).slice(0, 3);
-      samples.push({ center: rgb(0.5), outside: rgb(0.25) });
+      // The email starts at CSS pixel (80,180) in the 1x tab, well above the manual mask.
+      const pageMask = ctx.getImageData(
+        canvas.width * 0.12,
+        canvas.height * (195 / sourceHeight) - 3,
+        Math.floor(canvas.width * 0.2),
+        6,
+      );
+      let peak = 0;
+      for (let i = 0; i < pageMask.data.length; i += 4) {
+        peak = Math.max(peak, pageMask.data[i], pageMask.data[i + 1], pageMask.data[i + 2]);
+      }
+      samples.push({ center: rgb(0.5), outside: rgb(0.25), peak });
     }
     return { duration: video.duration, samples };
-  });
+  }, rawHeight);
   assert.ok(checked.duration >= 1.4);
+  if (kind === 'tab') {
+    console.log(
+      'Page cover peak channels',
+      checked.samples.map((s) => s.peak),
+    );
+    assert.ok(
+      checked.samples.every((s) => s.peak < 64),
+      'extension cover survived re-encoding',
+    );
+  }
   for (const { center, outside } of checked.samples) {
     assert.ok(
       center.every((c) => c < 48),
@@ -213,13 +210,7 @@ async function run(scale, kind) {
         .getByText('Masktake', { exact: true })
         .first()
         .waitFor({ state: 'attached', timeout: 5000 });
-      console.log(
-        'PASS extension loaded',
-        await main
-          .locator('body')
-          .ariaSnapshot()
-          .then((s) => s.slice(-600)),
-      );
+      console.log('PASS extension loaded');
       await main.goto('about:blank');
     }
     const site =
@@ -236,7 +227,8 @@ async function run(scale, kind) {
     if (kind === 'tab') await site.goto(url);
     else await site.waitForURL(url + '/');
     await site.waitForSelector('#address');
-    console.log('Testing', kind, 'DPR', await site.evaluate(() => devicePixelRatio));
+    assert.equal(await site.evaluate(() => devicePixelRatio), scale);
+    console.log('Testing', kind, 'DPR', scale);
     if (kind === 'tab') {
       let editor;
       try {

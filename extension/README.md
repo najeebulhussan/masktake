@@ -12,7 +12,7 @@ This optional Manifest V3 extension opens the offline editor and adds temporary 
 
 ## What it covers
 
-The page script looks for common email addresses, IPv4 addresses and sequences of nine or more digits, including many phone formats. It highlights matching text ranges and rescans when text changes. The popup sees only a count and a partial-scan flag. The count can include hidden page text.
+The page script looks for common email addresses, IPv4 addresses and sequences of nine or more digits, including many phone formats. It highlights matching text ranges, draws opaque rectangles over them and rescans when text changes. Fast scrolling or a layout change can temporarily move a rectangle away from its target. A cover may also overlap nearby content. The popup sees only a count and a partial-scan flag. The count can include hidden page text.
 
 The covers affect appearance only. Selecting, copying, printing, translating or using assistive technology may reveal the underlying text. New text can appear before a scan finishes. Matches can be missed or incorrect. Forms, iframes, shadow DOM, images, video, text split across nodes and privileged pages are outside the supported scope.
 
