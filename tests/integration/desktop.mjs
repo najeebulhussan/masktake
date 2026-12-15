@@ -66,7 +66,8 @@ async function coveredRatio(page) {
           document.querySelector('#address'),
           '::highlight(masktake-local-cover)',
         ).backgroundColor,
-        painted: CSS.highlights.has('masktake-local-cover'),
+        matched: CSS.highlights.get('masktake-local-cover')?.size,
+        overlay: document.querySelector('[data-masktake-covers]')?.getBoundingClientRect().toJSON(),
         focus: document.hasFocus(),
       })),
     );

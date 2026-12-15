@@ -15,6 +15,10 @@ async function exercisePage(assert, until) {
     paint.color === paint.backgroundColor && paint.color === 'rgb(21, 21, 34)',
     'matching text has an opaque cover',
   );
+  assert(
+    document.querySelectorAll('[data-masktake-covers]').length === 1,
+    'one visual overlay installed',
+  );
   const start = range.getBoundingClientRect().top;
   sample.scrollIntoView();
   assert(
@@ -33,7 +37,9 @@ async function exercisePage(assert, until) {
   assert(installTestMasks().count === before - 1, 'form content is skipped');
   globalThis.__masktakePage.stop();
   assert(
-    !CSS.highlights.has('masktake-local-cover') && !globalThis.__masktakePage,
+    !CSS.highlights.has('masktake-local-cover') &&
+      !globalThis.__masktakePage &&
+      !document.querySelector('[data-masktake-covers]'),
     'page masks removed',
   );
   sample.remove();
