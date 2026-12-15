@@ -10,6 +10,10 @@ This optional Manifest V3 extension opens the offline editor and adds temporary 
 4. Check the result, scroll and verify it again before you capture. Select **Open Masktake editor** to open the recorder. Choose the original tab as your source.
 5. Click **Remove page masks** on the original tab or reload that page to remove its covers. To uninstall, use **Remove** in the extensions manager.
 
+## Live stream
+
+Open the extension editor and choose **Stream → Try live demo**. Click **Open output** and check the standby window. Capture only **Masktake Output** in OBS or a call, then choose **Show feed**. Press **Esc** in either Masktake window to hide the feed. End the rehearsal before choosing your own source. [Read the live output guide](https://github.com/najeebulhussan/masktake#live-output-for-obs-and-video-calls) before going live. Manage audio and publishing in your broadcaster. The editor needs no new extension permissions.
+
 ## Scan a video
 
 Open the Masktake editor and choose **Video scan** to try a fictional dispatch recording. **Scan video** uses local English OCR to check up to 24 evenly spaced frames of your trim. Select a timestamp to inspect a finding. Use **+** for one location or **Blur all** for the rest. Blur is the default for new editor masks. Choose Ink before applying masks for opaque covers or click **Use solid masks** to convert unlocked effects. Temporary page covers remain opaque. This works with imported clips and finished recordings. Review the entire output because sampling can miss brief details. The feature uses the current extension permissions.

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.0
+
+- Use Stream to send a masked screen to a separate local window for capture by OBS or a video call. Audio and broadcast destinations stay in the broadcaster.
+- Rehearse with an animated fictional screen, monitor the viewer output and choose 720p, 1080p, vertical or source-size video.
+- Open behind a standby shield. Show feed locks mask edits. Hide feed or press Esc in either Masktake window to edit in private. Muting the source hides the output and a source resize stops the session.
+- Keep Blur as the default and the existing extension permissions. Live output runs independently of the 60-second recorder.
+
 ## 0.6.1
 
 - Start with Blur selected for new drawings, the Add button, live recording masks and all editor scans. Pick another style before scanning to use it for new matches.

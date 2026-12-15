@@ -14,6 +14,7 @@ const js = bundle([
   'archive',
   'motion',
   'video-scan',
+  'presentation',
   'tracker',
   'privacy',
   'gif',
@@ -25,6 +26,7 @@ const js = bundle([
   'assist',
   'batch',
   'review',
+  'output',
   'controls',
 ]);
 const template = read('shell.html').replace('/*styles*/', () => read('studio.css'));
