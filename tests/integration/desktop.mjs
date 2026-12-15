@@ -6,13 +6,14 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { verifyOCR } from './verify.mjs';
 import { PNG } from 'pngjs';
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true');
 assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 assert.match(process.env.DISPLAY || '', /^:\d+$/);
 const root = new URL('../../', import.meta.url);
-const extension = fileURLToPath(new URL('extension', root)).replace(/\/$/, '');
+const extension = fileURLToPath(new URL('dist/extension', root)).replace(/\/$/, '');
 const fixtureTitle = 'Masktake disposable fixture';
 const server = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -81,6 +82,8 @@ async function verifyExtension(context, site) {
   await editor.waitForURL(/^chrome-extension:\/\/[a-p]{32}\/editor.html/);
   await editor.locator('#layers .layer').first().waitFor();
   console.log('PASS restricted tab and packaged editor');
+  await verifyOCR(editor);
+  await editor.locator('#terminalDemo').click();
   await restricted.close();
   return editor;
 }
@@ -238,7 +241,7 @@ async function run(scale, kind) {
         process.exitCode = 1;
       }
       if (!editor) {
-        await main.goto(new URL('Masktake.html', root).href);
+        await main.goto(new URL('dist/Masktake.html', root).href);
         editor = main;
       }
       await verifyRecording(editor, scale, kind);
@@ -253,7 +256,7 @@ async function run(scale, kind) {
       assert.match(await suite.title(), /^PASS/);
       console.log('PASS in-page integration suite');
     } else {
-      await main.goto(new URL('Masktake.html', root).href);
+      await main.goto(new URL('dist/Masktake.html', root).href);
       await verifyRecording(main, scale, kind);
     }
   } finally {

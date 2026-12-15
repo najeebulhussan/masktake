@@ -5,21 +5,17 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag
+        description: Existing release tag at or after v0.3.0
         required: true
         type: string
-
 permissions:
   contents: read
-
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
 jobs:
-  attach:
+  package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    timeout-minutes: 10
     steps:
       - name: Validate the requested release
         run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
@@ -27,25 +23,43 @@ jobs:
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
-      - name: Package the tagged files without running project code
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build and test the offline distributions
         run: |
-          set -euo pipefail
-          grep -q '^<!doctype html>' Masktake.html
-          if test -f extension/manifest.json; then
-            test "$(jq -r '.version' extension/manifest.json)" = "${TAG#v}"
-            git archive --format=zip --mtime=1980-01-01T00:00:00Z -o Masktake-Chrome.zip HEAD:extension
-            unzip -t Masktake-Chrome.zip
-            sha256sum Masktake.html Masktake-Chrome.zip > SHA256SUMS.txt
-          else
-            sha256sum Masktake.html > SHA256SUMS.txt
-          fi
-          cat SHA256SUMS.txt
-      - name: Attach versioned downloads
+          test "$(jq -r '.version' extension/manifest.json)" = "${TAG#v}"
+          npm run check
+          npm ci --prefix tools/ocr --ignore-scripts --no-audit --no-fund
+          npm ci --prefix tests/integration --ignore-scripts --no-audit --no-fund
+          npm run package
+          node tests/integration/node_modules/playwright/cli.js install chromium --only-shell
+          node tests/integration/release.mjs --store
+          python3 tools/archives.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masktake-builds
+          path: |
+            dist/Masktake.html
+            dist/Masktake-Chrome.zip
+            dist/Masktake-Store-Kit.zip
+            dist/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error
+  attach:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: masktake-builds
+      - name: Verify and attach downloads
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          files=(Masktake.html SHA256SUMS.txt)
-          if test -f Masktake-Chrome.zip; then files+=(Masktake-Chrome.zip); fi
-          gh release upload "$TAG" "${files[@]}"
+          sha256sum --check SHA256SUMS.txt
+          gh release upload "$TAG" Masktake.html Masktake-Chrome.zip Masktake-Store-Kit.zip SHA256SUMS.txt

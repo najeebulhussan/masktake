@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Masktake promotional tiles</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #131324;
+      color: white;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+    main {
+      display: grid;
+      align-content: center;
+      height: 100vh;
+      padding: 0 7vw;
+      position: relative;
+      isolation: isolate;
+    }
+    main::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        ellipse 69% 155% at 107% 110%,
+        #fbad8c 0%,
+        #bd6bef 28%,
+        #5736df 51%,
+        #241960 73%,
+        transparent 95%
+      );
+      z-index: -2;
+    }
+    header {
+      font-size: 3.3vw;
+      display: flex;
+      gap: 1vw;
+      align-items: center;
+      font-weight: 750;
+      letter-spacing: -0.055em;
+    }
+    svg {
+      width: 4.2vw;
+    }
+    h1 {
+      font-size: 6.1vw;
+      line-height: 1;
+      letter-spacing: -0.067em;
+      margin: 3.7vw 0 0;
+    }
+    em {
+      font-style: normal;
+      color: #c4ff6c;
+    }
+    figure {
+      position: absolute;
+      right: 6vw;
+      top: 9vw;
+      transform: rotate(-6deg);
+      width: 32vw;
+      height: 21vw;
+      background: #181720;
+      box-shadow: 0 1.6vw 4vw #11103680;
+      border-radius: 1.55vw;
+      margin: 0;
+      border: 1px solid #ffffff65;
+    }
+    nav {
+      height: 4.2vw;
+      border-radius: 1.55vw 1.55vw 0 0;
+      background: #282734;
+      display: flex;
+      align-items: center;
+      gap: 0.5vw;
+      padding: 0 1.7vw;
+    }
+    nav i {
+      width: 0.8vw;
+      height: 0.8vw;
+      border-radius: 100%;
+      background: #ff766e;
+    }
+    nav i + i {
+      background: #ffca54;
+    }
+    nav i + i + i {
+      background: #6fd880;
+    }
+    p {
+      height: 1vw;
+      margin: 2vw 2.2vw;
+      background: #6a677d;
+      border-radius: 0.2vw;
+      width: 16vw;
+    }
+    p:last-child {
+      width: 11vw;
+    }
+    article {
+      position: relative;
+      margin: 0 2.2vw;
+      height: 5vw;
+      border: 0.17vw solid #b7f958;
+      background: repeating-linear-gradient(-46deg, #16161c 0 0.56vw, #43434c 0.56vw 0.86vw);
+    }
+    article i {
+      position: absolute;
+      width: 0.96vw;
+      height: 0.96vw;
+      border-radius: 0.13vw;
+      background: white;
+      outline: 0.14vw solid #b7f958;
+    }
+    article i:nth-child(1) {
+      left: -0.5vw;
+      top: -0.5vw;
+    }
+    article i:nth-child(2) {
+      right: -0.5vw;
+      top: -0.5vw;
+    }
+    article i:nth-child(3) {
+      left: -0.5vw;
+      bottom: -0.5vw;
+    }
+    article i:nth-child(4) {
+      right: -0.5vw;
+      bottom: -0.5vw;
+    }
+    @media (max-width: 600px) {
+      header {
+        font-size: 5.5vw;
+        gap: 1.5vw;
+      }
+      svg {
+        width: 6.8vw;
+      }
+      h1 {
+        font-size: 8.1vw;
+        line-height: 1.04;
+        margin-top: 6vw;
+      }
+      figure {
+        right: 6vw;
+        top: 23vw;
+        transform: rotate(-8deg) scale(1.03);
+      }
+      main {
+        padding: 0 6vw;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <svg viewBox="0 0 40 34" aria-hidden="true">
+        <path fill="white" d="M0 28 12 4h8L8 28zm12 0L24 4h8L20 28z" />
+        <path fill="#c4ff6c" d="m24 28 9-18 7 18z" /></svg
+      >Masktake
+    </header>
+    <h1>Cover private<br />details <em>offline.</em></h1>
+    <figure>
+      <nav><i></i><i></i><i></i></nav>
+      <p></p>
+      <article><i></i><i></i><i></i><i></i></article>
+      <p></p>
+    </figure>
+  </main>
+</html>

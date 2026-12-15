@@ -41,3 +41,22 @@ The [browser workflow](.github/workflows/browser.yml) runs on pull requests and 
 - The test dependencies and lockfile are under `tests/integration/`. The distributed app and extension contain none of these dependencies.
 
 The hosted desktop job is deliberately isolated. For testing on your own machine, use the interactive instructions above with fictional data.
+
+## Full build and submission assets
+
+Node.js 24 is recommended. Use a fresh checkout. The source editor omits the OCR runtime. Run the following from the repository root for the complete package.
+
+```sh
+npm ci --prefix tools/ocr --ignore-scripts
+npm ci --prefix tests/integration --ignore-scripts
+npm run package
+node tests/integration/node_modules/playwright/cli.js install chromium --only-shell
+node tests/integration/release.mjs --store
+python tools/archives.py
+```
+
+The packaging script embeds Tesseract and the compressed English model in the standalone HTML, and creates a separate local worker inside the extension ZIP. The editor does not download assets at scan time. The packaged extension allows WebAssembly for that worker. Keep the OCR dependencies pinned and update the notices when changing them.
+
+The offline test runs in an isolated browser. It checks cancellation, OCR results, exported PNG pixels, motion keyframes, decoded WebM pixels, reimport and narrow layouts. Store materials are generated from the common editor and the project’s branded artwork. No step submits anything to the Chrome Web Store.
+
+The release pipeline packages files with read-only repository permissions. Only the job that attaches the verified archives to an existing GitHub release can write repository contents. The Pages job deploys the built site on main.

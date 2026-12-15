@@ -148,3 +148,82 @@ export function sample(c, t) {
   c.fillText(Math.round(progress * 100) + '%', 1099, 642);
   c.restore();
 }
+
+// Two extra synthetic fixtures make the automation usable without importing a file.
+export function exampleSheet() {
+  const sheet = document.createElement('canvas');
+  sheet.width = 1440;
+  sheet.height = 810;
+  const p = sheet.getContext('2d');
+  p.fillStyle = '#35345e';
+  p.fillRect(0, 0, 1440, 810);
+  p.fillStyle = '#f6f6fb';
+  p.beginPath();
+  p.roundRect(180, 85, 1080, 640, 26);
+  p.fill();
+  p.fillStyle = '#201f33';
+  p.font = 'bold 46px system-ui';
+  p.fillText('Support ticket', 247, 186);
+  p.fillStyle = '#deddf1';
+  p.beginPath();
+  p.roundRect(943, 136, 250, 64, 30);
+  p.fill();
+  p.fillStyle = '#49468d';
+  p.font = 'bold 26px system-ui';
+  p.fillText('SAMPLE DATA', 976, 177);
+  for (const [i, label] of ['Contact email', 'Client IP', 'Order number'].entries()) {
+    const y = 341 + 140 * i;
+    p.fillStyle = '#dddce6';
+    p.fillRect(248, y - 83, 942, 2);
+    p.fillStyle = '#635e78';
+    p.font = '30px system-ui';
+    p.fillText(label, 250, y);
+    p.fillStyle = '#141224';
+    p.font = '40px Arial, sans-serif';
+    p.fillText(['nina@example.test', '192.0.2.44', '1234567890123'][i], 630, y);
+  }
+  return sheet;
+}
+export const badgeMask = {
+  x: 140 / 1440,
+  y: 350 / 810,
+  w: 348 / 1440,
+  h: 106 / 810,
+  style: 'stripe',
+  name: 'Moving badge',
+};
+export function movingSample(c, t) {
+  const { width, height } = c.canvas;
+  c.save();
+  c.scale(width / 1440, height / 810);
+  const bg = c.createLinearGradient(0, 0, 1440, 810);
+  bg.addColorStop(0, '#20124c');
+  bg.addColorStop(1, '#4641a7');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, 1440, 810);
+  c.fillStyle = '#c4bffb';
+  c.font = 'bold 24px system-ui';
+  c.fillText('MOTION STUDY    /    01', 100, 113);
+  c.fillStyle = '#fff';
+  c.font = 'bold 51px system-ui';
+  c.fillText('Keep the badge covered.', 96, 199);
+  c.strokeStyle = '#ffffff42';
+  c.lineWidth = 2;
+  c.setLineDash([8, 14]);
+  c.beginPath();
+  c.moveTo(95, 403);
+  c.lineTo(1345, 403);
+  c.stroke();
+  const x = 155 + 800 * (0.5 - 0.5 * Math.cos((Math.PI * t) / 5));
+  c.fillStyle = '#cbfa66';
+  c.beginPath();
+  c.roundRect(x, 365, 318, 76, 14);
+  c.fill();
+  c.fillStyle = '#1a1f2a';
+  c.font = 'bold 32px monospace';
+  c.fillText('ID 0284-5921', x + 39, 415);
+  c.fillStyle = '#d6d3ff';
+  c.font = '30px system-ui';
+  c.fillText('Choose Track forward, then press Play to check the result.', 98, 682);
+  c.restore();
+}
