@@ -1,8 +1,8 @@
 # Masktake
 
-**Redact a batch of screenshots, cover private text in a tab or track a moving detail in a recording.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
+**Find private text in a recording, jump to the frame and cover it before sharing.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
 
-[**Try batch review**](https://najeebulhussan.github.io/masktake/#batch) · [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
+[**Try video scan**](https://najeebulhussan.github.io/masktake/#scan) · [**Try batch review**](https://najeebulhussan.github.io/masktake/#batch) · [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
 
 [**Download offline editor**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Download Chrome extension](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake-Chrome.zip) · [Installation](extension/README.md) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
@@ -16,13 +16,27 @@ The standalone editor runs without an account, server or installation. The six-s
 
 | Open a demo | Try this | What to check |
 | --- | --- | --- |
+| [Video scan](https://najeebulhussan.github.io/masktake/#scan) | Choose **Scan video**, click a timestamp, then **Cover all** | Check all three delivery updates, undo the covers and try masking one location with **+**. |
 | [Batch review](https://najeebulhussan.github.io/masktake/#batch) | Click **Scan all**, inspect each sample, approve the set and download the ZIP | The three tickets have different contact details. Check every field, including anything OCR missed. |
 | Moving car | Toggle **Original** and **Show edits**, then choose **Re-track** | Check the fictional plate at half speed. Change the blur strength or select **Use solid masks**. |
 | Screenshot | Select **Scan text** and then **Export PNG** | The three sample fields are covered. Undo removes the suggested masks together. |
 | Moving badge | Select **Track forward** and press Play | The cover follows the badge. Seek and adjust points if needed. |
 | Terminal | Select **Export GIF** | The email and sample token are hidden in the downloaded animation. |
 
-## New in 0.5.0 · Batch screenshot review
+## New in 0.6.0 · Scan a recording
+
+The fictional [Dispatch demo](https://najeebulhussan.github.io/masktake/#scan) flashes a recipient email, a check-in IP address and a parcel number in different parts of a six-second recording. The editor finds them by reading the pixels on your device. Try it without sharing your screen.
+
+[![The Dispatch example with one field covered and timestamped findings for an email, IP address and parcel number.](docs/video-scan.png)](https://najeebulhussan.github.io/masktake/#scan)
+
+1. Open the demo, import a video or finish a recording. Set the trim handles to the part you want to check. Use the hosted editor or a full release download.
+2. Select **Scan video**. The default target is one frame per second. Choose ½ fps for a quick pass or 2 fps for closer spacing. The editor distributes up to 24 samples evenly across the trim. On longer clips, narrow the trim and scan again.
+3. Select an amber time to jump to a finding. **+** adds an Ink layer at one location. **Cover all** adds fixed Ink layers at the remaining locations in one undoable step. A checkmark means the detected rectangle fits inside an opaque mask at that sampled time.
+4. Check the entire export. The masks stay in place for the whole clip. If the text moves, adjust the layers, add keyframes or use **Track forward**. **Clear** and trim changes remove findings and keep your layers. Reset the trim before exporting if you want the entire recording.
+
+English OCR can miss details, including text between samples, names, passwords and small or low-contrast characters. Each frame can return up to 100 matches. The review shows at most 100 distinct locations. A partial scan or zero findings still needs manual review.
+
+## Batch screenshot review
 
 [![Masktake showing a shipping ticket with three covered fields, one approved image and two waiting for review](docs/batch-review.png)](https://najeebulhussan.github.io/masktake/#batch)
 

@@ -1624,11 +1624,7 @@ progress {
 #examples #batchDemo:hover {
   background: #ddd8ff;
 }
-@media (max-width: 540px) {
-  #batchDemo {
-    grid-column: 1/-1;
-  }
-}
+
 @media (min-width: 981px) and (max-height: 890px) {
   #batchPanel {
     padding: 12px 15px;
@@ -1658,6 +1654,186 @@ progress {
   #layers {
     max-height: 122px;
   }
+}
+#videoTools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-radius: 8px;
+  background: #5241b9;
+}
+#videoScan,
+#scanDensity {
+  background: transparent;
+  border: 0;
+  color: white;
+  font-weight: 600;
+  height: 32px;
+  font-size: 12px;
+}
+#videoScan {
+  gap: 5px;
+  padding: 0 10px;
+}
+#videoScan:hover,
+#scanDensity:hover {
+  background: #3c2e96;
+}
+#scanDensity {
+  width: 66px;
+  padding: 0 3px;
+  border-radius: 0 8px 8px 0;
+  border-left: 1px solid #b9afff75;
+  cursor: pointer;
+}
+#scanDensity option {
+  color: var(--ink);
+  background: white;
+}
+#scanFocus {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 3px;
+  outline: 3px solid #ffb636;
+  box-shadow: 0 0 0 4px #402407;
+}
+#videoReview {
+  padding: 10px 18px 11px;
+  background: #191d36;
+  color: #fff;
+  font-size: 13px;
+}
+#videoReview .row > svg {
+  color: #b1a9ff;
+}
+#videoReview button {
+  background: #353a58;
+  border: 0;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: #eeeefa;
+  border-radius: 6px;
+  gap: 3px;
+  flex: none;
+}
+#videoReview button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+#videoReview #coverAll {
+  background: var(--accent);
+  color: var(--ink);
+}
+#videoReview button:enabled:hover {
+  box-shadow: inset 0 0 0 2px white;
+}
+#locations {
+  display: flex;
+  gap: 8px;
+  padding: 8px 3px;
+  margin: 0 -3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8385a9 #242943;
+}
+#locations:empty {
+  display: none;
+}
+#locations div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 12px;
+}
+#locations strong {
+  margin-right: 3px;
+}
+#locations div + div {
+  border-left: 1px solid #444765;
+  padding-left: 9px;
+}
+#locations button {
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+}
+#locations svg {
+  width: 14px;
+  height: 14px;
+}
+#locations .uncovered {
+  color: #ffda8c;
+  background: #503e34;
+}
+#locations .covered {
+  color: #83f4d5;
+  background: #1e4749;
+}
+#scanNotice {
+  font-size: 12px;
+  color: #c2c6df;
+  line-height: 1.45;
+}
+#scanMarks i {
+  position: absolute;
+  top: 22px;
+  pointer-events: none;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -30%) rotate(45deg);
+  background: #ffbf4d;
+  border: 1px solid #2e2941;
+  border-radius: 2px;
+}
+#scanMarks .covered {
+  background: #6ef4cb;
+}
+@media (max-width: 1150px) {
+  #examples {
+    gap: 3px;
+  }
+  #examples button {
+    padding: 0 7px;
+  }
+  #examples strong {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #videoReview {
+    padding: 9px 11px;
+  }
+  #videoReview .row {
+    gap: 5px;
+  }
+  #videoReview .row > svg,
+  #demoTag {
+    display: none;
+  }
+  #scanSummary {
+    font-size: 12px;
+  }
+  #videoScan {
+    padding: 0 6px;
+  }
+  #videoScan svg {
+    display: none;
+  }
+  #scanDensity {
+    width: 58px;
+  }
+}
+@media (max-width: 415px) {
+  .bar:has(#videoTools:not([hidden])) #name {
+    display: none;
+  }
+  .bar:has(#videoTools:not([hidden])) .spacer {
+    order: 1;
+  }
+  .bar:has(#videoTools:not([hidden])) #videoTools {
+    margin-right: auto;
+  }
 }</style>
 </head>
 <body>
@@ -1680,6 +1856,7 @@ progress {
     <button id="terminalDemo" class="mini">Terminal</button>
     <button id="imageDemo" class="mini">Screenshot</button>
     <button id="motionDemo" class="mini">Moving badge</button>
+    <button id="scanDemo" class="mini"><i data-icon="scan"></i>Video scan</button>
     <button id="batchDemo" class="mini"><i data-icon="batch"></i>Batch review</button>
   </div>
   <section id="queue" hidden aria-label="Screenshot batch">
@@ -1694,6 +1871,10 @@ progress {
   <div class="bar">
     <i data-icon="film"></i><strong id="name">deploy-preview.webm</strong>
     <span id="demoTag">Demo</span><span class="spacer"></span>
+    <div id="videoTools" hidden>
+      <button id="videoScan" class="mini"><i data-icon="scan"></i>Scan video</button>
+      <select id="scanDensity" aria-label="Target video samples per second, 24 frames maximum" title="Target frames per second · 24 frames maximum"><option value="0.5">½ fps</option><option value="1" selected>1 fps</option><option value="2">2 fps</option></select>
+    </div>
     <button id="compare" aria-label="Show original demo" class="mini" hidden aria-pressed="false" title="Show the original synthetic demo. Exports always include your masks."><i data-icon="eye"></i><span>Original</span></button>
     <button id="undo" class="plain square" title="Undo (Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button>
     <button id="redo" class="plain square" title="Redo (Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
@@ -1704,10 +1885,18 @@ progress {
     <div id="surface">
       <canvas id="view" width="1440" height="810" aria-label="Clip preview. Drag to draw a mask. Select a mask in the list to adjust with arrow keys." tabindex="0"></canvas>
       <div id="beforeTag" hidden>Original demo · Preview only</div>
+      <div id="scanFocus" hidden></div>
       <div id="selection" hidden><b></b><b></b><b></b><b></b></div>
     </div>
   </div>
   <div id="transport">
+    <section id="videoReview" hidden aria-label="Video scan review">
+      <div class="row"><i data-icon="scan"></i><strong id="scanSummary" role="status"></strong><span class="spacer"></span>
+        <button id="coverAll" title="Add fixed Ink masks across the entire clip">Cover all</button>
+        <button id="clearScan" title="Clear results and keep masks">Clear</button></div>
+      <div id="locations"></div>
+      <div id="scanNotice"></div>
+    </section>
     <div class="playbar">
       <div class="clock"><span id="now">0:00.0</span> <span>/</span> <span id="end">0:06.0</span></div>
       <div class="controls">
@@ -1723,7 +1912,7 @@ progress {
     <div id="timeline">
       <div class="ticks" id="ticks"></div>
       <div class="strip"><canvas id="strip" width="1344" height="72"></canvas></div>
-      <div id="range"></div><div id="dots" aria-hidden="true"></div><div id="needle"></div>
+      <div id="range"></div><div id="dots" aria-hidden="true"></div><div id="scanMarks" aria-hidden="true"></div><div id="needle"></div>
       <input id="scrub" type="range" min="0" max="6" step="0.01" value="2" aria-label="Playhead">
       <button id="left" aria-label="Trim start" title="Trim start. Drag or use arrow keys."></button>
       <button id="right" aria-label="Trim end" title="Trim end. Drag or use arrow keys."></button>
@@ -1807,7 +1996,7 @@ progress {
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.5.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.6.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
 <dialog id="batchDialog" aria-labelledby="batchTitle">
   <div class="row"><i data-icon="batch"></i><h2 id="batchTitle">Batch screenshots</h2></div>
   <p>Find common private details, edit each image and save the reviewed set in one ZIP.</p>
@@ -1840,6 +2029,7 @@ progress {
   <p><b>Try the moving car</b><br>Use Original to see the fictional plate, then return to the edited view. Re-track runs the tracker from the beginning of the sample. The initial path is prepared. Original is available only for built-in examples.</p>
   <p><b>Scan a screenshot</b><br>Use <b>Scan text</b> in the full build to look for email addresses, IPv4 addresses and long numbers. Check each suggested mask. The English model can miss text. Draw additional masks as needed.</p>
   <p><b>Batch screenshots</b><br>Choose Batch, drop multiple images or try the three samples. Scan all in the full build, then inspect each image. Copy a selected mask to the same relative area on every image. Approve each image to unlock the ZIP. Changing a mask resets that image’s review. The ZIP contains numbered, flattened PNG files.</p>
+  <p><b>Scan a recording</b><br>Choose Video scan to try the delivery demo. In the full build, Scan video samples up to 24 evenly spaced frames inside the trim. Choose ½, 1 or 2 frames per second. Click a timestamp to inspect a finding, then use + or Cover all for fixed Ink masks. Checkmarks indicate coverage at sampled times. Clear removes findings and keeps your masks. English OCR can miss details between frames and in sampled images.</p>
   <p><b>Follow a moving object</b><br>Place a mask around a distinct detail with a little extra space. Choose <b>Track forward</b> to create editable points up to the next keyframe or trim end, for up to 30 seconds. Inspect every frame. If tracking stops, reposition the mask manually.</p>
   <p><b>3. Check the whole clip</b><br>For a moving mask, select it and choose <b>Set keyframe</b>. Seek to a later time, then move or resize the mask. It travels in a straight line between keyframes. Add more points at changes in direction. Live masks remain fixed while recording. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
   <p>Use the comma and period keys to step at the chosen output rate. Preview speed has no effect on exports. Use Space to play, Delete to remove a selected mask, arrows to move it and Shift + arrows to resize it. Use Ctrl / ⌘ + Z to undo.</p>

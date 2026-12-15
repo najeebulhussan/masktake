@@ -186,6 +186,7 @@ $('carDemo').onclick = () => {
 const sampleLinks = {
   '#terminal': 'terminalDemo',
   '#screenshot': 'imageDemo',
+  '#scan': 'scanDemo',
   '#badge': 'motionDemo',
 };
 function startStudio() {

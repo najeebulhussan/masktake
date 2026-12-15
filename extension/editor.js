@@ -264,6 +264,67 @@ function exactBox(box, axis, value, width, height) {
   return next;
 }
 
+// video-scan.js
+// Sample the center of each interval so the last request stays inside the media.
+// The cap applies to the selected range, even for very long recordings.
+function scanTimes(start, end, rate) {
+  const span = end - start;
+  if (!Number.isFinite(span) || start < 0 || span <= 0 || ![0.5, 1, 2].includes(rate)) return [];
+  const count = Math.min(24, Math.ceil(span * rate));
+  return Array.from({ length: count }, (_, i) => start + span * ((i + 0.5) / count));
+}
+
+function sameRegion(a, b) {
+  const width = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  const common = Math.max(0, width) * Math.max(0, height);
+  return common >= 0.65 * (a.w * a.h + b.w * b.h - common);
+}
+
+// Compare to the first detection, never to the growing union. This prevents
+// text drifting across the screen from creating one enormous rectangle.
+function scanLocations(frames) {
+  const groups = [];
+  let partial = false;
+  for (const frame of frames) {
+    if (frame.partial) partial = true;
+    for (const { kind, x, y, w, h } of frame.boxes) {
+      const hit = { time: frame.time, x, y, w, h };
+      const group = groups.find((g) => g.kind === kind && sameRegion(g.hits[0], hit));
+      if (!group) {
+        if (groups.length === 100) {
+          partial = true;
+          continue;
+        }
+        groups.push({ kind, hits: [hit], box: { x, y, w, h } });
+      } else {
+        group.hits.push(hit);
+        const a = group.box;
+        const left = Math.min(a.x, x),
+          top = Math.min(a.y, y);
+        group.box = {
+          x: left,
+          y: top,
+          w: Math.max(a.x + a.w, x + w) - left,
+          h: Math.max(a.y + a.h, y + h) - top,
+        };
+      }
+    }
+  }
+  return { groups, partial, count: frames.length };
+}
+
+function coversHit(mask, hit) {
+  // The caller supplies the interpolated mask at the time of this hit.
+  return (
+    ['ink', 'stripe', 'paper'].includes(mask.style) &&
+    mask.x <= hit.x &&
+    mask.y <= hit.y &&
+    mask.x + mask.w + 1e-10 >= hit.x + hit.w &&
+    mask.y + mask.h + 1e-10 >= hit.y + hit.h
+  );
+}
+
 // tracker.js
 // Match a fixed reference patch at integer offsets on a small luminance image.
 // Comparing every step to the seed makes gradual drift harder than updating the
@@ -1200,6 +1261,182 @@ function coastScene(c, t) {
   c.restore();
 }
 
+// dispatch.js
+// A fictional courier dashboard. The scanner reads the rendered pixels just
+// like an imported clip. No recognition results are bundled with the demo.
+function dispatchScene(c, t) {
+  const white = '#f5f9ff',
+    mint = '#6ef4cb',
+    blue = '#9b94ff';
+  const phase = Math.min(2, Math.floor(t / 2));
+  function box(x, y, w, h, r, color) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    c.fill();
+  }
+  function text(s, x, y, size, color = white, weight = 600) {
+    c.fillStyle = color;
+    c.font = weight + ' ' + size + 'px Arial, sans-serif';
+    c.fillText(s, x, y);
+  }
+  function dot(x, y, r, color) {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = color;
+    c.fill();
+  }
+  function line(points, width, color) {
+    c.beginPath();
+    for (const [x, y] of points) c.lineTo(x, y);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  }
+  c.save();
+  c.scale(c.canvas.width / 1440, c.canvas.height / 810);
+  c.lineCap = c.lineJoin = 'round';
+  c.fillStyle = '#0e1429';
+  c.fillRect(0, 0, 1440, 810);
+  c.save();
+  c.translate(1010, 364);
+  c.rotate(-0.38);
+  for (let i = -13; i < 9; i++)
+    for (let j = -10; j < 11; j++) {
+      const x = i * 118,
+        y = j * 76;
+      const k = Math.abs(i * 7 + j * 11) % 9;
+      box(x, y, 110, 68, 6, k === 1 ? '#174241' : k === 6 ? '#283256' : '#202b49');
+      box(x + 6, y + 6, 26 + k * 4, 56, 4, '#ffffff09');
+      box(x + 42 + k * 4, y + 6, 62 - k * 4, 22, 3, '#ffffff09');
+      box(x + 42 + k * 4, y + 34, 62 - k * 4, 28, 3, '#ffffff09');
+    }
+  const river = [
+    [-520, -700],
+    [-325, -180],
+    [-325, 210],
+    [-142, 390],
+    [-142, 720],
+  ];
+  line(river, 104, '#364d70');
+  line(river, 95, '#12446b');
+  line(river, 74, '#11385f');
+  for (const y of [-144, 84, 160]) {
+    line(
+      [
+        [-420, y],
+        [-236, y],
+      ],
+      20,
+      '#0e1429',
+    );
+    line(
+      [
+        [-420, y],
+        [-236, y],
+      ],
+      10,
+      '#455275',
+    );
+  }
+  c.restore();
+  const tint = c.createLinearGradient(0, 0, 950, 0);
+  tint.addColorStop(0, '#0b1022');
+  tint.addColorStop(0.46, '#0b1022ef');
+  tint.addColorStop(1, '#0b102200');
+  c.fillStyle = tint;
+  c.fillRect(0, 0, 1440, 810);
+  text('N O R T H   Q U A Y', 847, 172, 19, '#adb9db');
+  text('E A S T   B A Y', 1166, 542, 18, '#adb9db');
+  text('O L D   P O R T', 733, 693, 18, '#adb9db');
+  const route = [
+    [678, 558],
+    [830, 497],
+    [886, 636],
+    [1105, 549],
+    [1049, 408],
+    [1214, 343],
+    [1157, 202],
+    [1266, 158],
+  ];
+  const lengths = route.slice(1).map(([x, y], i) => Math.hypot(x - route[i][0], y - route[i][1]));
+  let remain = (lengths.reduce((a, b) => a + b, 0) * t) / 6;
+  const path = [route[0]];
+  let heading = 0;
+  for (let i = 0; i < lengths.length; i++) {
+    const [x, y] = route[i],
+      [u, v] = route[i + 1];
+    const f = Math.min(1, remain / lengths[i]);
+    heading = Math.atan2(v - y, u - x);
+    path.push([x + (u - x) * f, y + (v - y) * f]);
+    remain -= lengths[i];
+    if (remain <= 0) break;
+  }
+  line(route, 19, '#10172f');
+  line(route, 9, blue);
+  c.shadowColor = mint;
+  c.shadowBlur = 18;
+  line(path, 9, mint);
+  c.shadowBlur = 0;
+  for (const [x, y] of [route[0], route[3], route[5], route[7]]) {
+    dot(x, y, 15, '#191d37');
+    dot(x, y, 10, white);
+    dot(x, y, 5, '#595cac');
+  }
+  const [px, py] = path.at(-1);
+  dot(px, py, 46 + 9 * Math.sin(t * 5), '#70ffe335');
+  dot(px, py, 31, mint);
+  c.save();
+  c.translate(px, py);
+  c.rotate(heading);
+  c.fillStyle = '#122a3d';
+  c.beginPath();
+  c.moveTo(18, 0);
+  c.lineTo(-13, 14);
+  c.lineTo(-7, 0);
+  c.lineTo(-13, -14);
+  c.fill();
+  c.restore();
+  box(1116, 684, 260, 70, 35, '#0a1226ed');
+  dot(1153, 719, 10, mint);
+  text('On the move', 1180, 729, 27);
+  line(
+    [
+      [65, 83],
+      [84, 53],
+      [105, 83],
+      [125, 53],
+    ],
+    10,
+    mint,
+  );
+  text('Dispatch', 149, 86, 46);
+  text('DELIVERY ACTIVITY', 67, 151, 19, '#b2c1da');
+  const stages = ['Recipient email', 'Check-in IP address', 'Parcel number'];
+  const data = ['nina@example.test', '192.0.2.44', '1234567890123'];
+  for (let i = 0; i < 3; i++) {
+    const y = 186 + i * 188,
+      active = i === phase;
+    box(64, y, 548, 166, 22, active ? white : '#202944');
+    const color = active ? '#171d34' : '#afbed7';
+    dot(102, y + 45, 10, active ? '#5a49e0' : i < phase ? mint : '#596681');
+    text(stages[i], 128, y + 54, 27, active ? '#5347be' : color);
+    if (active) text(data[i], 93, y + 123, 46, color, 400);
+    else
+      text(
+        i < phase ? 'Confirmed' : 'Waiting for update',
+        94,
+        y + 119,
+        33,
+        i < phase ? mint : color,
+        500,
+      );
+  }
+  box(64, 762, 548, 5, 2, '#343c59');
+  if (t > 0) box(64, 762, (548 * t) / 6, 5, 2, mint);
+  c.restore();
+}
+
 // app.js
 const $ = (id) => document.getElementById(id);
 const icons = {
@@ -1316,6 +1553,7 @@ function render() {
   outline();
 }
 function outline() {
+  reviewFocus();
   const m = posed(masks[selected], time),
     s = $('selection');
   s.hidden = !m || playing || !!live?.movie || comparing;
@@ -1447,6 +1685,8 @@ function trim(side, n) {
   const gap = Math.min(src.duration, 0.1);
   if (side === 'left') from = clamp(n, 0, to - gap);
   else to = clamp(n, from + gap, src.duration);
+  clearVideoReport();
+  syncScanPlan();
   seek(side === 'left' ? from : to);
   filmstrip();
 }
@@ -1467,8 +1707,10 @@ for (const id of ['left', 'right']) {
   };
 }
 $('resetTrim').onclick = () => {
+  if (from !== 0 || to !== src.duration) clearVideoReport();
   from = 0;
   to = src.duration;
+  syncScanPlan();
   updateClock();
   filmstrip();
 };
@@ -1627,6 +1869,7 @@ function refresh() {
     $('layers').append(row);
   });
   pick(selected);
+  syncVideoReview();
   render();
   filmstrip();
 }
@@ -1856,6 +2099,7 @@ function setSource(next) {
   clearTimeout(toastTimer);
   $('toast').hidden = true;
   $('toast').textContent = '';
+  clearVideoReport();
   src = next;
   if (!next.batchItem) batch = null;
   thumbnails = [];
@@ -1888,6 +2132,8 @@ function setSource(next) {
     button.setAttribute('aria-pressed', button.id === src.demo + 'Demo');
   $('scan').hidden = !!src.duration || !!live || !hasOCR;
   $('scan').disabled = false;
+  $('videoTools').hidden = !src.duration || !!live || !hasOCR;
+  syncScanPlan();
   $('transport').hidden = !src.duration;
   $('scrub').max = src.duration;
   $('ticks').replaceChildren();
@@ -2108,17 +2354,19 @@ function syncLive() {
   $('discard').hidden = recording;
   $('timer').textContent = 'Live preview';
   $('hint').textContent =
-    src.demo === 'car'
-      ? 'Compare the plate with Original or try Re-track.'
-      : src.demo === 'motion'
-        ? 'Track the badge from the start, then play the clip.'
-        : !$('scan').hidden
-          ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
-          : recording
-            ? 'Masks are locked until recording stops.'
-            : active
-              ? 'Cover private areas before starting. Keep the window layout fixed.'
-              : 'Drag on the preview to cover private details.';
+    src.demo === 'scan' && hasOCR
+      ? 'Choose Scan video, then click a timestamp to inspect the frame.'
+      : src.demo === 'car'
+        ? 'Compare the plate with Original or try Re-track.'
+        : src.demo === 'motion'
+          ? 'Track the badge from the start, then play the clip.'
+          : !$('scan').hidden
+            ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
+            : recording
+              ? 'Masks are locked until recording stops.'
+              : active
+                ? 'Cover private areas before starting. Keep the window layout fixed.'
+                : 'Drag on the preview to cover private details.';
   for (const id of ['add', 'styles', 'layers', 'power', 'tools', 'coords', 'solidify'])
     $(id).inert = recording;
   $('add').disabled = recording;
@@ -2488,6 +2736,9 @@ $('export').onclick = async () => {
         'Check the ' +
         (format === 'png' ? 'image' : 'entire clip') +
         ' before sharing. ' +
+        (videoReport?.groups.some((group) => group.hits.some((hit) => !hitCovered(hit)))
+          ? 'Some scan findings are still uncovered. '
+          : '') +
         (masks.some(cosmetic) || src.softBaked
           ? 'Blur and mosaic can leave details recognizable. Use opaque masks for sensitive information.'
           : !masks.length && !src.sealed
@@ -2555,42 +2806,54 @@ async function analyze(title, status, action) {
     refresh();
   }
 }
-function scanScreenshot(png, width, height, signal) {
+function openTextReader(signal) {
   const inline = $('ocrWorker');
   const url = inline
     ? URL.createObjectURL(new Blob([inline.textContent], { type: 'text/javascript' }))
     : 'recognize.js';
-  return new Promise((resolve, reject) => {
-    let worker, timer;
-    function finish(result) {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', cancel);
-      worker?.terminate();
+  let worker;
+  try {
+    worker = new Worker(url);
+  } catch {
+    if (inline) URL.revokeObjectURL(url);
+    throw Error('Cannot start local OCR. Draw masks manually.');
+  }
+  return {
+    close() {
+      worker.terminate();
       if (inline) URL.revokeObjectURL(url);
-      if (!result?.boxes)
-        reject(Error('Scan unavailable. Draw masks manually or try a smaller screenshot.'));
-      else resolve(result);
-    }
-    const cancel = () => finish(null);
-    if (signal.aborted) return cancel();
-    try {
-      signal.throwIfAborted();
-      worker = new Worker(url);
-      signal.addEventListener('abort', cancel, { once: true });
-      timer = setTimeout(cancel, 60000);
-      worker.onerror = cancel;
-      worker.onmessageerror = cancel;
-      worker.onmessage = (e) => finish(e.data);
-      worker.postMessage({ png, width, height }, [png]);
-    } catch {
-      cancel();
-    }
-  });
+    },
+    scan(png, width, height) {
+      return new Promise((resolve, reject) => {
+        let timer;
+        function finish(result) {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', cancel);
+          worker.onmessage = worker.onerror = worker.onmessageerror = null;
+          if (!result?.boxes)
+            reject(Error('Scan unavailable. Draw masks manually or try a smaller image.'));
+          else resolve(result);
+        }
+        const cancel = () => finish(null);
+        if (signal.aborted) return cancel();
+        signal.addEventListener('abort', cancel, { once: true });
+        timer = setTimeout(cancel, 60000);
+        worker.onerror = worker.onmessageerror = cancel;
+        worker.onmessage = (event) => finish(event.data);
+        try {
+          worker.postMessage({ png, width, height }, [png]);
+        } catch {
+          cancel();
+        }
+      });
+    },
+  };
 }
 const scanLabels = { email: 'Email', ip: 'IP address', number: 'Number' };
-async function findScreenshotBoxes(image, w, h, existing, signal) {
+async function findScreenshotBoxes(image, w, h, existing, signal, videoReader = null) {
   signal.throwIfAborted();
-  const scale = Math.min(2, 2400 / Math.max(w, h));
+  const maxEdge = videoReader ? 1440 : 2400;
+  const scale = Math.min(2, maxEdge / Math.max(w, h));
   const width = Math.max(1, Math.round(w * scale)),
     height = Math.max(1, Math.round(h * scale));
   const sheet = canvas(width, height);
@@ -2601,7 +2864,13 @@ async function findScreenshotBoxes(image, w, h, existing, signal) {
   const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
   if (!blob) throw Error('Cannot read this image.');
   signal.throwIfAborted();
-  const { boxes, partial } = await scanScreenshot(await blob.arrayBuffer(), width, height, signal);
+  const reader = videoReader || openTextReader(signal);
+  let boxes, partial;
+  try {
+    ({ boxes, partial } = await reader.scan(await blob.arrayBuffer(), width, height));
+  } finally {
+    if (!videoReader) reader.close();
+  }
   signal.throwIfAborted();
 
   const fresh = boxes.filter(
@@ -3118,6 +3387,202 @@ $('zipBatch').onclick = () => {
   });
 };
 
+// review.js
+let videoReport = null,
+  focusedHit = null;
+
+function reviewFocus() {
+  const ring = $('scanFocus');
+  ring.hidden =
+    !focusedHit || playing || comparing || !!drag || Math.abs(time - focusedHit.time) > 0.0001;
+  if (!ring.hidden) {
+    const { x, y, w, h } = focusedHit;
+    Object.assign(ring.style, { left: pct(x), top: pct(y), width: pct(w), height: pct(h) });
+  }
+}
+function jumpToHit(hit) {
+  pause();
+  stopComparing();
+  if (+$('zoom').value > 1) resetZoom();
+  focusedHit = hit;
+  seek(hit.time);
+  reviewFocus();
+}
+function hitCovered(hit) {
+  return masks.some((m) => coversHit(posed(m, hit.time), hit));
+}
+function applyLocations(groups) {
+  if (!videoReport || busy || live || drag) return;
+  const open = groups.filter((g) => !g.hits.every(hitCovered));
+  if (!open.length) return;
+  pause();
+  stopComparing();
+  remember();
+  focusedHit = null;
+  for (const { kind, box } of open) {
+    newMask(box);
+    masks[selected].style = 'ink';
+    masks[selected].name = scanLabels[kind] + ' · ' + serial;
+  }
+  refresh();
+}
+function clearVideoReport() {
+  videoReport = null;
+  focusedHit = null;
+  $('scanFocus').hidden = true;
+  $('videoReview').hidden = true;
+  $('locations').replaceChildren();
+  $('scanMarks').replaceChildren();
+  $('scanSummary').textContent = '';
+}
+function scanPlan() {
+  return scanTimes(from, to, +$('scanDensity').value);
+}
+function syncScanPlan() {
+  if ($('videoTools').hidden) return;
+  const n = scanPlan().length;
+  $('videoScan').title =
+    'Sample ' +
+    n +
+    ' frame' +
+    (n === 1 ? '' : 's') +
+    ' evenly across the trim (24 maximum). Brief text can be missed.';
+}
+function syncVideoReview() {
+  if (!videoReport) return;
+  const { groups, partial, count } = videoReport;
+  const rail = $('locations');
+  const scroll = rail.scrollLeft;
+  rail.replaceChildren();
+  $('scanMarks').replaceChildren();
+  $('videoReview').hidden = false;
+  const markers = new Map();
+  let covered = 0;
+  for (const group of groups) {
+    const label = scanLabels[group.kind];
+    const item = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = label;
+    item.append(title);
+    const done = group.hits.every(hitCovered);
+    if (done) covered++;
+    for (const hit of group.hits) {
+      const ok = hitCovered(hit);
+      markers.set(hit.time, ok && (markers.get(hit.time) ?? true));
+      const stamp = document.createElement('button');
+      stamp.textContent = clock(hit.time);
+      stamp.title = label + ' at ' + clock(hit.time) + (ok ? ' · Covered' : ' · Check this frame');
+      stamp.ariaLabel = stamp.title;
+      stamp.className = ok ? 'covered' : 'uncovered';
+      if (ok) stamp.prepend(icon('check'));
+      stamp.onclick = () => jumpToHit(hit);
+      item.append(stamp);
+    }
+    if (!done) {
+      const add = document.createElement('button');
+      add.title = add.ariaLabel = 'Cover ' + label + ' across the whole clip';
+      add.append(icon('plus'));
+      add.onclick = () => applyLocations([group]);
+      item.append(add);
+    }
+    rail.append(item);
+  }
+  rail.scrollLeft = scroll;
+  for (const [t, done] of markers) {
+    const mark = document.createElement('i');
+    mark.style.left = pct(t / src.duration);
+    mark.className = done ? 'covered' : 'uncovered';
+    $('scanMarks').append(mark);
+  }
+  const tally = groups.length
+    ? covered +
+      ' of ' +
+      groups.length +
+      (groups.length === 1 ? ' location covered' : ' locations covered')
+    : 'No matches found';
+  $('scanSummary').textContent =
+    tally + ' · ' + count + ' frame' + (count === 1 ? '' : 's') + ' sampled';
+  $('scanNotice').textContent =
+    (partial ? 'Partial results. Narrow the trim and rescan. ' : '') +
+    'Sampling can miss text. Check the full clip.' +
+    (groups.length ? ' Covers stay in place throughout.' : '');
+  $('coverAll').hidden = !groups.length;
+  $('coverAll').disabled = covered === groups.length;
+}
+$('coverAll').onclick = () => applyLocations(videoReport.groups);
+$('clearScan').onclick = clearVideoReport;
+$('scanDensity').onchange = syncScanPlan;
+
+async function scanClip(signal) {
+  const times = scanPlan(),
+    frames = [];
+  // Decode separately to keep playback, the user's edits and earlier findings
+  // intact even if decoding fails or the user cancels halfway through.
+  const copy = src.video ? player() : null;
+  const scene = copy ? null : canvas(src.w, src.h);
+  const reader = openTextReader(signal);
+  try {
+    if (copy) await ready(copy, 'loadeddata', () => (copy.src = src.url));
+    for (const at of times) {
+      signal.throwIfAborted();
+      $('analysisStatus').textContent =
+        'Frame ' +
+        (frames.length + 1) +
+        ' of ' +
+        times.length +
+        ' · ' +
+        clock(at) +
+        ' · Local English OCR. Short appearances may be missed.';
+      if (copy) {
+        await frameAt(copy, at);
+        if (copy.videoWidth !== src.w || copy.videoHeight !== src.h)
+          throw Error('Video dimensions changed. Check this clip manually.');
+      } else src.scene(scene.getContext('2d'), at);
+      const { boxes, partial } = await findScreenshotBoxes(
+        copy || scene,
+        src.w,
+        src.h,
+        [],
+        signal,
+        reader,
+      );
+      frames.push({ time: at, boxes, partial });
+      $('analysisProgress').value = frames.length / times.length;
+    }
+    signal.throwIfAborted();
+    videoReport = scanLocations(frames);
+    focusedHit = null;
+    $('locations').scrollLeft = 0;
+    const first = videoReport.groups[0]?.hits[0];
+    if (first) jumpToHit(first);
+    return first
+      ? 'Choose a timestamp to review it. + covers one location.'
+      : 'No matches in sampled frames. Check the whole clip.';
+  } finally {
+    reader.close();
+    if (copy) {
+      copy.removeAttribute('src');
+      copy.load();
+    }
+  }
+}
+$('videoScan').onclick = () => {
+  if (src.duration && hasOCR)
+    analyze('Scanning video on this device', 'Preparing frames…', scanClip);
+};
+$('scanDemo').onclick = () => {
+  if (!replaceOK()) return;
+  setSource({
+    demo: 'scan',
+    scene: dispatchScene,
+    name: 'dispatch.webm',
+    w: 1440,
+    h: 810,
+    duration: 6,
+  });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+};
+
 // controls.js
 // Comparison applies only to fictional demos. The export path never reads it.
 let comparing = false;
@@ -3307,6 +3772,7 @@ $('carDemo').onclick = () => {
 const sampleLinks = {
   '#terminal': 'terminalDemo',
   '#screenshot': 'imageDemo',
+  '#scan': 'scanDemo',
   '#badge': 'motionDemo',
 };
 function startStudio() {

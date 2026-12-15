@@ -1,6 +1,6 @@
 # Masktake privacy policy
 
-Effective December 15, 2026 · Version 0.5.0
+Effective December 15, 2026 · Version 0.6.0
 
 Masktake is an open-source editor and optional Chrome extension maintained by najeebulhussan. It processes your inputs on your device to cover private details for an export. The maintainer does not receive, sell or share your screen, files, recognized text or page contents. No account, tracking ID, ad service or analytics service is used.
 
@@ -39,6 +39,8 @@ When you select several images, the editor keeps working copies, masks and separ
 The ZIP contains newly rendered PNG files under generated names. It excludes original files, original names, OCR text, mask names and edit history. The pictures can still reveal details you did not mask. You can explicitly approve an image without masks. Review is a human decision. Check where copied covers land if the layout or dimensions change.
 
 ## Screenshot text detection
+
+Scan video runs on request after recording or importing a clip, or on a fictional demo. It samples up to 24 frames within the trim. The full editor examines the source before applying editable masks. Masks already baked into a recording remain part of its pixels. A temporary worker reuses the English model during the scan and closes on completion, cancellation or error. The review keeps times, pattern types and rectangles for up to 100 locations in memory. Clear, a trim change or replacing the clip removes these findings. Covers remain editable after clearing. No list of recognized values is saved. Sampling may miss entire appearances.
 
 Scan text and Scan all run only when selected on still images. The packaged editor sends a local raster of the current image to a temporary worker that runs bundled English OCR. Recognized text is matched against common email, IPv4 and long-number patterns in the worker. It returns only box positions, pattern types and a limit flag. The worker terminates after a scan or cancellation. It never contacts an OCR service. A maximum of 100 suggestions can be added per scan. Small text, low contrast, unusual fonts and unsupported languages can cause errors.
 
