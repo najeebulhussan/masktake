@@ -150,12 +150,12 @@ export function sample(c, t) {
 }
 
 // Two extra synthetic fixtures make the automation usable without importing a file.
-export function exampleSheet() {
+export function exampleSheet(ticket) {
   const sheet = document.createElement('canvas');
   sheet.width = 1440;
   sheet.height = 810;
   const p = sheet.getContext('2d');
-  p.fillStyle = '#35345e';
+  p.fillStyle = ticket?.color || '#35345e';
   p.fillRect(0, 0, 1440, 810);
   p.fillStyle = '#f6f6fb';
   p.beginPath();
@@ -163,7 +163,7 @@ export function exampleSheet() {
   p.fill();
   p.fillStyle = '#201f33';
   p.font = 'bold 46px system-ui';
-  p.fillText('Support ticket', 247, 186);
+  p.fillText(ticket?.title || 'Support ticket', 247, 186);
   p.fillStyle = '#deddf1';
   p.beginPath();
   p.roundRect(943, 136, 250, 64, 30);
@@ -180,7 +180,7 @@ export function exampleSheet() {
     p.fillText(label, 250, y);
     p.fillStyle = '#141224';
     p.font = '40px Arial, sans-serif';
-    p.fillText(['nina@example.test', '192.0.2.44', '1234567890123'][i], 630, y);
+    p.fillText((ticket?.fields || ['nina@example.test', '192.0.2.44', '1234567890123'])[i], 630, y);
   }
   return sheet;
 }

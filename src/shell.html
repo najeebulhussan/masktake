@@ -15,9 +15,10 @@
   <div class="spacer"></div>
   <button id="help" class="plain" aria-label="Guide"><i data-icon="help"></i><span>Guide</span></button>
   <button id="log" title="Redact a text excerpt" aria-label="Redact text"><i data-icon="text"></i><span>Text</span></button>
+  <button id="batchOpen" title="Batch screenshots" aria-label="Batch screenshots"><i data-icon="batch"></i><span>Batch</span></button>
   <button id="open"><i data-icon="folder"></i>Import<span class="desktop"> file</span></button>
   <button id="capture" class="dark"><i data-icon="record"></i>Record<span class="desktop"> screen</span></button>
-  <input type="file" id="file" accept="video/*,image/jpeg,image/png,image/webp" hidden>
+  <input type="file" id="file" multiple accept="video/*,image/jpeg,image/png,image/webp" hidden>
 </nav></header>
 <main>
 <section class="editor">
@@ -27,7 +28,17 @@
     <button id="terminalDemo" class="mini">Terminal</button>
     <button id="imageDemo" class="mini">Screenshot</button>
     <button id="motionDemo" class="mini">Moving badge</button>
+    <button id="batchDemo" class="mini"><i data-icon="batch"></i>Batch review</button>
   </div>
+  <section id="queue" hidden aria-label="Screenshot batch">
+    <div class="row">
+      <i data-icon="batch"></i><strong id="batchLabel">Screenshot batch</strong>
+      <span class="spacer"></span>
+      <button id="batchScan" class="mini"><i data-icon="scan"></i>Scan all</button>
+      <button id="batchRemove" class="plain square" aria-label="Remove current image" title="Remove current image"><i data-icon="delete"></i></button>
+    </div>
+    <div id="batchTabs" role="group" aria-label="Choose an image"></div>
+  </section>
   <div class="bar">
     <i data-icon="film"></i><strong id="name">deploy-preview.webm</strong>
     <span id="demoTag">Demo</span><span class="spacer"></span>
@@ -99,6 +110,7 @@
       <button id="lockMask" class="plain"><i data-icon="lock"></i><span>Lock</span></button>
       <button id="adjust" class="plain" aria-expanded="false" aria-controls="coords"><i data-icon="sliders"></i>Size</button>
     </div>
+    <button id="repeatMask" hidden><i data-icon="copy"></i>Copy this mask to all images</button>
     <div id="coords" hidden>
       <label>X<input type="number" id="boxX" aria-label="Left in pixels" min="0"></label>
       <label>Y<input type="number" id="boxY" aria-label="Top in pixels" min="0"></label>
@@ -120,6 +132,14 @@
       <p id="keyHint" hidden>Seek, then move or resize this mask to add a keyframe.</p>
     </div>
   </section>
+  <section id="batchPanel" class="panel" hidden aria-label="Batch review">
+    <div class="row"><h2>Review</h2><span class="spacer"></span><span id="batchCount" role="status"></span></div>
+    <progress id="batchMeter" aria-label="Images reviewed"></progress>
+    <p id="batchHint" class="hint"></p>
+    <button id="approve" class="primary"><i data-icon="check"></i><span>Approve and next</span></button>
+    <button id="zipBatch" class="dark" disabled><i data-icon="download"></i>Download ZIP</button>
+    <p class="footnote">Flattened PNGs · Numbered filenames</p>
+  </section>
   <section class="panel export">
     <div class="row"><h2>Export</h2><span class="spacer"></span><span class="quiet" id="outSize"></span></div>
     <div class="switch" id="formats">
@@ -135,7 +155,15 @@
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i>Reload demo</button><span class="spacer"></span><span>Masktake v0.4.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.5.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<dialog id="batchDialog" aria-labelledby="batchTitle">
+  <div class="row"><i data-icon="batch"></i><h2 id="batchTitle">Batch screenshots</h2></div>
+  <p>Find common private details, edit each image and save the reviewed set in one ZIP.</p>
+  <button id="chooseBatch" class="primary"><i data-icon="folder"></i>Choose images</button>
+  <input id="batchFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  <p class="hint">Up to 20 PNG, JPEG or WebP files · 64 MB combined · 32 megapixels after resizing. Each image is limited to a 1920 px edge. Processing stays on this device.</p>
+  <div class="row"><button id="batchCancel">Cancel</button><button id="tryBatch">Try 3 samples</button></div>
+</dialog>
 <dialog id="analysis">
   <h2 id="analysisTitle">Checking the image</h2>
   <progress id="analysisProgress" max="1"></progress>
@@ -159,6 +187,7 @@
   <p><b>Choose an effect</b><br>Ink, Stripe and Paper paint opaque covers. Blur and Mosaic leave visual information behind. Use an opaque cover for secrets. Use Zoom for fine adjustments, Size to enter editor pixel coordinates, Duplicate to copy a path and Lock to prevent accidental changes.</p>
   <p><b>Try the moving car</b><br>Use Original to see the fictional plate, then return to the edited view. Re-track runs the tracker from the beginning of the sample. The initial path is prepared. Original is available only for built-in examples.</p>
   <p><b>Scan a screenshot</b><br>Use <b>Scan text</b> in the full build to look for email addresses, IPv4 addresses and long numbers. Check each suggested mask. The English model can miss text. Draw additional masks as needed.</p>
+  <p><b>Batch screenshots</b><br>Choose Batch, drop multiple images or try the three samples. Scan all in the full build, then inspect each image. Copy a selected mask to the same relative area on every image. Approve each image to unlock the ZIP. Changing a mask resets that image’s review. The ZIP contains numbered, flattened PNG files.</p>
   <p><b>Follow a moving object</b><br>Place a mask around a distinct detail with a little extra space. Choose <b>Track forward</b> to create editable points up to the next keyframe or trim end, for up to 30 seconds. Inspect every frame. If tracking stops, reposition the mask manually.</p>
   <p><b>3. Check the whole clip</b><br>For a moving mask, select it and choose <b>Set keyframe</b>. Seek to a later time, then move or resize the mask. It travels in a straight line between keyframes. Add more points at changes in direction. Live masks remain fixed while recording. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
   <p>Use the comma and period keys to step at the chosen output rate. Preview speed has no effect on exports. Use Space to play, Delete to remove a selected mask, arrows to move it and Shift + arrows to resize it. Use Ctrl / ⌘ + Z to undo.</p>

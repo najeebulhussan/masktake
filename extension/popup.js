@@ -1,5 +1,8 @@
 // Code in the isolated world returns aggregate status, never matched text.
 const el = (id) => document.getElementById(id);
+el('version').textContent = 'v' + chrome.runtime.getManifest().version;
+el('openBatch').onclick = () =>
+  chrome.tabs.create({ url: chrome.runtime.getURL('editor.html#batch-import') });
 let tabId;
 const sheet = () => ({ target: { tabId }, files: ['mask.css'], origin: 'USER' });
 const state = async (clear) => {

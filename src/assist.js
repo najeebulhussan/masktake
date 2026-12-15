@@ -52,6 +52,7 @@ function scanScreenshot(png, width, height, signal) {
       else resolve(result);
     }
     const cancel = () => finish(null);
+    if (signal.aborted) return cancel();
     try {
       signal.throwIfAborted();
       worker = new Worker(url);
@@ -66,48 +67,60 @@ function scanScreenshot(png, width, height, signal) {
     }
   });
 }
+const scanLabels = { email: 'Email', ip: 'IP address', number: 'Number' };
+async function findScreenshotBoxes(image, w, h, existing, signal) {
+  signal.throwIfAborted();
+  const scale = Math.min(2, 2400 / Math.max(w, h));
+  const width = Math.max(1, Math.round(w * scale)),
+    height = Math.max(1, Math.round(h * scale));
+  const sheet = canvas(width, height);
+  const pen = sheet.getContext('2d');
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, width, height);
+  pen.drawImage(image, 0, 0, width, height);
+  const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
+  if (!blob) throw Error('Cannot read this image.');
+  signal.throwIfAborted();
+  const { boxes, partial } = await scanScreenshot(await blob.arrayBuffer(), width, height, signal);
+  signal.throwIfAborted();
+
+  const fresh = boxes.filter(
+    (b) =>
+      !existing.some(
+        (m) =>
+          !cosmetic(m) &&
+          m.x <= b.x &&
+          m.y <= b.y &&
+          m.x + m.w >= b.x + b.w &&
+          m.y + m.h >= b.y + b.h,
+      ),
+  );
+  return { boxes, fresh, partial };
+}
 $('scan').onclick = () => {
   if (!hasOCR || src.duration) return;
   analyze(
     'Scanning this screenshot',
     'Looking for common patterns on this device. The English OCR model can miss text.',
     async (signal) => {
-      const scale = Math.min(2, 2400 / Math.max(src.w, src.h));
-      const width = Math.max(1, Math.round(src.w * scale)),
-        height = Math.max(1, Math.round(src.h * scale));
-      const sheet = canvas(width, height);
-      const pen = sheet.getContext('2d');
-      pen.fillStyle = '#fff';
-      pen.fillRect(0, 0, width, height);
-      pen.drawImage(src.el, 0, 0, width, height);
-      const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
-      if (!blob) throw Error('Cannot read this image.');
-      const { boxes, partial } = await scanScreenshot(
-        await blob.arrayBuffer(),
-        width,
-        height,
+      const { fresh, partial, boxes } = await findScreenshotBoxes(
+        src.el,
+        src.w,
+        src.h,
+        masks,
         signal,
       );
-      signal.throwIfAborted();
-      const labels = { email: 'Email', ip: 'IP address', number: 'Number' };
-      const fresh = boxes.filter(
-        (b) =>
-          !masks.some(
-            (m) =>
-              !cosmetic(m) &&
-              m.x <= b.x &&
-              m.y <= b.y &&
-              m.x + m.w >= b.x + b.w &&
-              m.y + m.h >= b.y + b.h,
-          ),
-      );
+      if (batch) {
+        if (partial) resetReview();
+        batch.items[batch.index].scan = partial ? 'partial' : 'scanned';
+      }
       if (fresh.length) {
         remember();
         const first = masks.length;
         for (const { kind, ...box } of fresh) {
           newMask(box);
           if (cosmetic(masks[selected])) masks[selected].style = 'stripe';
-          masks[selected].name = labels[kind] + ' · ' + serial;
+          masks[selected].name = scanLabels[kind] + ' · ' + serial;
         }
         selected = first;
       }

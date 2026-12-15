@@ -1,5 +1,13 @@
 # Changes
 
+## 0.5.0
+
+- Open up to 20 screenshots together, scan them locally and adjust masks per image. Try three fictional support tickets in the batch demo.
+- Copy a selected mask to the same relative position across the set. Each image has its own edit history and review state.
+- Export reviewed images as a ZIP of numbered, flattened PNGs. Changing a mask clears the affected approval. Original files and their names stay out of the archive.
+- Open batch import directly from the Chrome popup. The displayed version now follows the manifest. Permissions are unchanged.
+- Add tests for archive structure, pixels, review invalidation, cancellation, partial failures and narrow layouts.
+
 ## 0.4.0
 
 - Wait for capture dimensions to settle before showing the preview. A later change still ends recording before any resized frame is drawn.

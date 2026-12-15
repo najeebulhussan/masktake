@@ -19,6 +19,8 @@ Edit the files in `src/`, then run `node build.mjs` and `npm test`. Commit the r
 | `src/gif.js` | Palette, changed regions and GIF89a LZW compression |
 | `src/webm.js` | WebCodecs integration and VP8 container |
 | `src/sample.js` | Synthetic example clip |
+| `src/batch.js` | Per-image history, offline scanning, review and flattened export |
+| `src/archive.js` | ZIP32 writer with fixed names, CRC32 and stored PNG entries |
 | `src/app.js` | Editor, media import, live capture and output review |
 | `src/shell.html`, `src/studio.css` | Accessible controls and responsive layout |
 
@@ -62,5 +64,7 @@ python tools/archives.py
 The packaging script embeds Tesseract and the compressed English model in the standalone HTML, and creates a separate local worker inside the extension ZIP. The editor does not download assets at scan time. The packaged extension allows WebAssembly for that worker. Keep the OCR dependencies pinned and update the notices when changing them.
 
 The offline test runs in an isolated browser. It checks cancellation, OCR results, exported PNG pixels, motion keyframes, decoded WebM pixels, reimport and narrow layouts. Store materials are generated from the common editor and the project’s branded artwork. No step submits anything to the Chrome Web Store.
+
+The offline release test also scans three example tickets, verifies edit and approval state, inspects both ZIPs, decodes their PNGs, checks covered pixels and tests a failed import.
 
 The release pipeline packages files with read-only repository permissions. Only the job that attaches the verified archives to an existing GitHub release can write repository contents. The Pages job deploys the built site on main.

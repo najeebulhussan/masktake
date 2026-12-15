@@ -117,6 +117,10 @@ $('strength').oninput = () => {
   stopComparing();
   if (!strengthStart || strengthStart.mask !== mask) strengthStart = { mask, before: snapshot() };
   mask.strength = +$('strength').value;
+  if (batch) {
+    resetReview();
+    syncBatch();
+  }
   $('powerValue').value = mask.strength;
   render();
 };
@@ -186,6 +190,12 @@ const sampleLinks = {
 };
 function startStudio() {
   // The fragment is a fixed sample selector. It is never interpreted as input.
+  if (location.hash === '#batch') return startBatchDemo();
+  if (location.hash === '#batch-import') {
+    openCar(false);
+    $('batchOpen').click();
+    return;
+  }
   if (sampleLinks[location.hash]) {
     demo();
     $(sampleLinks[location.hash]).click();

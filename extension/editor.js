@@ -133,6 +133,63 @@ function plan(seconds, rate) {
   }));
 }
 
+// archive.js
+// ZIP32, stored PNG entries only. Input names, paths, dates and metadata never enter the archive.
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let i = 0; i < 8; i++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1;
+  return n;
+});
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function pngArchive(images) {
+  if (!images.length || images.length > 20) throw Error('Choose between 1 and 20 images.');
+  const records = [],
+    directory = [];
+  let offset = 0,
+    size = 0;
+  for (const [i, data] of images.entries()) {
+    if (
+      !(data instanceof Uint8Array) ||
+      data.length < 8 ||
+      [137, 80, 78, 71, 13, 10, 26, 10].some((n, j) => data[j] !== n)
+    )
+      throw Error('A PNG could not be encoded.');
+    const name = new TextEncoder().encode('masktake-' + String(i + 1).padStart(2, '0') + '.png');
+    const local = new Uint8Array(30 + name.length),
+      entry = new Uint8Array(46 + name.length);
+    const a = new DataView(local.buffer),
+      b = new DataView(entry.buffer);
+    a.setUint32(0, 0x04034b50, true);
+    a.setUint16(4, 20, true);
+    a.setUint16(12, 33, true); // 1980-01-01
+    a.setUint32(14, crc32(data), true);
+    a.setUint32(18, data.length, true);
+    a.setUint32(22, data.length, true);
+    a.setUint16(26, name.length, true);
+    local.set(name, 30);
+    b.setUint32(0, 0x02014b50, true);
+    b.setUint16(4, 20, true);
+    entry.set(local.subarray(4, 30), 6);
+    b.setUint32(42, offset, true);
+    entry.set(name, 46);
+    records.push(local, data);
+    directory.push(entry);
+    offset += local.length + data.length;
+    size += entry.length;
+    if (offset + size >= 0xffffffff) throw Error('Archive is too large.');
+  }
+  const footer = new DataView(new ArrayBuffer(22));
+  footer.setUint32(0, 0x06054b50, true);
+  footer.setUint16(8, images.length, true);
+  footer.setUint16(10, images.length, true);
+  footer.setUint32(12, size, true);
+  footer.setUint32(16, offset, true);
+  return new Blob([...records, ...directory, footer], { type: 'application/zip' });
+}
+
 // motion.js
 // A mask is fixed unless it has one or more keyframes.
 // Times stay relative to the untrimmed source when the export window moves.
@@ -799,12 +856,12 @@ function sample(c, t) {
 }
 
 // Two extra synthetic fixtures make the automation usable without importing a file.
-function exampleSheet() {
+function exampleSheet(ticket) {
   const sheet = document.createElement('canvas');
   sheet.width = 1440;
   sheet.height = 810;
   const p = sheet.getContext('2d');
-  p.fillStyle = '#35345e';
+  p.fillStyle = ticket?.color || '#35345e';
   p.fillRect(0, 0, 1440, 810);
   p.fillStyle = '#f6f6fb';
   p.beginPath();
@@ -812,7 +869,7 @@ function exampleSheet() {
   p.fill();
   p.fillStyle = '#201f33';
   p.font = 'bold 46px system-ui';
-  p.fillText('Support ticket', 247, 186);
+  p.fillText(ticket?.title || 'Support ticket', 247, 186);
   p.fillStyle = '#deddf1';
   p.beginPath();
   p.roundRect(943, 136, 250, 64, 30);
@@ -829,7 +886,7 @@ function exampleSheet() {
     p.fillText(label, 250, y);
     p.fillStyle = '#141224';
     p.font = '40px Arial, sans-serif';
-    p.fillText(['nina@example.test', '192.0.2.44', '1234567890123'][i], 630, y);
+    p.fillText((ticket?.fields || ['nina@example.test', '192.0.2.44', '1234567890123'])[i], 630, y);
   }
   return sheet;
 }
@@ -1146,6 +1203,8 @@ function coastScene(c, t) {
 // app.js
 const $ = (id) => document.getElementById(id);
 const icons = {
+  batch: 'M3 5h14v12H3zM7 21h14V9M6 14l3-4 3 3 2-2 3 3M13 8h.1',
+  check: 'M5 12l4 4L19 6',
   zoom: 'M16 9A7 7 0 1 1 2 9a7 7 0 1 1 14 0M14 14l7 7M9 6v6M6 9h6',
   eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   car: 'M3 18V11L6 5H18L21 11V18H3 M3 11H21M6 14H8M16 14H18M5 18V20M19 18V20',
@@ -1417,6 +1476,7 @@ function snapshot() {
   return { masks: structuredClone(masks), selected, style };
 }
 function remember(before = snapshot()) {
+  resetReview();
   stopComparing();
   history.push(before);
   if (history.length > 80) history.shift();
@@ -1429,6 +1489,7 @@ function syncHistory() {
 }
 function restore(stack, other) {
   if (!stack.length || drag || live?.movie) return;
+  resetReview();
   other.push(snapshot());
   ({ masks, selected, style } = stack.pop());
   refresh();
@@ -1510,6 +1571,7 @@ function pick(i) {
   updateKeys();
   if (masks[i]) style = masks[i].style;
   syncTools();
+  syncBatch();
   outline();
   [...$('layers').children].forEach((el, j) => el.classList.toggle('sel', i === j));
   buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
@@ -1795,6 +1857,7 @@ function setSource(next) {
   $('toast').hidden = true;
   $('toast').textContent = '';
   src = next;
+  if (!next.batchItem) batch = null;
   thumbnails = [];
   history = [];
   future = [];
@@ -1806,7 +1869,10 @@ function setSource(next) {
   serial = masks.length;
   selected = masks.length ? 0 : -1;
   style = 'stripe';
-  const [w, h] = fit(src.w, src.h, 1920);
+  if (next.batchItem) {
+    ({ masks, selected, style, serial, history, future } = batch.items[batch.index]);
+  }
+  const [w, h] = next.batchItem ? [src.w, src.h] : fit(src.w, src.h, 1920);
   view.width = w;
   view.height = h;
   $('surface').style.width =
@@ -1860,10 +1926,20 @@ function replaceOK() {
     !live &&
     !busy &&
     !drag &&
-    (src.demo || confirm('Replace this clip? Unsaved edits will be lost.'))
+    (src.demo ||
+      confirm(
+        batch
+          ? 'Replace this batch? Unsaved edits to all images will be lost.'
+          : 'Replace this clip? Unsaved edits will be lost.',
+      ))
   );
 }
 $('example').onclick = () => {
+  if (batch) {
+    if (!busy && !drag && confirm('Close this batch? Unsaved edits to all images will be lost.'))
+      openCar(false);
+    return;
+  }
   if (!src.demo) {
     if (replaceOK()) openCar();
   } else $(src.demo + 'Demo').click();
@@ -1948,16 +2024,16 @@ $('open').onclick = () => {
   }
 };
 $('file').onchange = (e) => {
-  ingest(e.target.files[0]);
+  importSelection(e.target.files);
   e.target.value = '';
 };
 document.ondragover = (e) => e.preventDefault();
 document.ondrop = (e) => {
   e.preventDefault();
-  if (!document.querySelector('dialog[open]')) ingest(e.dataTransfer.files[0]);
+  if (!document.querySelector('dialog[open]')) importSelection(e.dataTransfer.files);
 };
 document.onpaste = (e) => {
-  if (!document.querySelector('dialog[open]')) ingest(e.clipboardData.files[0]);
+  if (!document.querySelector('dialog[open]')) importSelection(e.clipboardData.files);
 };
 
 function previewExcerpt() {
@@ -2025,7 +2101,8 @@ $('useText').onclick = () => {
 function syncLive() {
   const active = !!live,
     recording = !!live?.movie;
-  for (const id of ['open', 'log', 'capture', 'example', 'export']) $(id).disabled = active;
+  for (const id of ['open', 'log', 'capture', 'example', 'export', 'batchOpen'])
+    $(id).disabled = active;
   $('live').hidden = !active;
   $('start').textContent = recording ? 'Stop recording' : 'Start recording';
   $('discard').hidden = recording;
@@ -2495,6 +2572,7 @@ function scanScreenshot(png, width, height, signal) {
       else resolve(result);
     }
     const cancel = () => finish(null);
+    if (signal.aborted) return cancel();
     try {
       signal.throwIfAborted();
       worker = new Worker(url);
@@ -2509,48 +2587,60 @@ function scanScreenshot(png, width, height, signal) {
     }
   });
 }
+const scanLabels = { email: 'Email', ip: 'IP address', number: 'Number' };
+async function findScreenshotBoxes(image, w, h, existing, signal) {
+  signal.throwIfAborted();
+  const scale = Math.min(2, 2400 / Math.max(w, h));
+  const width = Math.max(1, Math.round(w * scale)),
+    height = Math.max(1, Math.round(h * scale));
+  const sheet = canvas(width, height);
+  const pen = sheet.getContext('2d');
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, width, height);
+  pen.drawImage(image, 0, 0, width, height);
+  const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
+  if (!blob) throw Error('Cannot read this image.');
+  signal.throwIfAborted();
+  const { boxes, partial } = await scanScreenshot(await blob.arrayBuffer(), width, height, signal);
+  signal.throwIfAborted();
+
+  const fresh = boxes.filter(
+    (b) =>
+      !existing.some(
+        (m) =>
+          !cosmetic(m) &&
+          m.x <= b.x &&
+          m.y <= b.y &&
+          m.x + m.w >= b.x + b.w &&
+          m.y + m.h >= b.y + b.h,
+      ),
+  );
+  return { boxes, fresh, partial };
+}
 $('scan').onclick = () => {
   if (!hasOCR || src.duration) return;
   analyze(
     'Scanning this screenshot',
     'Looking for common patterns on this device. The English OCR model can miss text.',
     async (signal) => {
-      const scale = Math.min(2, 2400 / Math.max(src.w, src.h));
-      const width = Math.max(1, Math.round(src.w * scale)),
-        height = Math.max(1, Math.round(src.h * scale));
-      const sheet = canvas(width, height);
-      const pen = sheet.getContext('2d');
-      pen.fillStyle = '#fff';
-      pen.fillRect(0, 0, width, height);
-      pen.drawImage(src.el, 0, 0, width, height);
-      const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
-      if (!blob) throw Error('Cannot read this image.');
-      const { boxes, partial } = await scanScreenshot(
-        await blob.arrayBuffer(),
-        width,
-        height,
+      const { fresh, partial, boxes } = await findScreenshotBoxes(
+        src.el,
+        src.w,
+        src.h,
+        masks,
         signal,
       );
-      signal.throwIfAborted();
-      const labels = { email: 'Email', ip: 'IP address', number: 'Number' };
-      const fresh = boxes.filter(
-        (b) =>
-          !masks.some(
-            (m) =>
-              !cosmetic(m) &&
-              m.x <= b.x &&
-              m.y <= b.y &&
-              m.x + m.w >= b.x + b.w &&
-              m.y + m.h >= b.y + b.h,
-          ),
-      );
+      if (batch) {
+        if (partial) resetReview();
+        batch.items[batch.index].scan = partial ? 'partial' : 'scanned';
+      }
       if (fresh.length) {
         remember();
         const first = masks.length;
         for (const { kind, ...box } of fresh) {
           newMask(box);
           if (cosmetic(masks[selected])) masks[selected].style = 'stripe';
-          masks[selected].name = labels[kind] + ' · ' + serial;
+          masks[selected].name = scanLabels[kind] + ' · ' + serial;
         }
         selected = first;
       }
@@ -2652,6 +2742,380 @@ $('track').onclick = () => {
       'Following the selected area up to the next keyframe, trim end or 30 seconds.',
       trackMask,
     );
+};
+
+// batch.js
+// Each entry owns an immutable source canvas and an independent edit history.
+// The queue never stores filenames or serialized source data.
+let batch = null;
+const itemFor = (el) => ({
+  el,
+  masks: [],
+  selected: -1,
+  style: 'stripe',
+  serial: 0,
+  history: [],
+  future: [],
+  reviewed: null,
+  scan: '',
+});
+function stashBatch() {
+  if (!batch || !src?.batchItem) return;
+  Object.assign(batch.items[batch.index], { masks, selected, style, serial, history, future });
+}
+function resetReview() {
+  if (batch) batch.items[batch.index].reviewed = null;
+}
+function reviewed(item) {
+  return item.reviewed !== null && item.reviewed === JSON.stringify(item.masks);
+}
+function openItem(index) {
+  batch.index = index;
+  const el = batch.items[index].el;
+  setSource({
+    batchItem: true,
+    el,
+    w: el.width,
+    h: el.height,
+    duration: 0,
+    name: 'Image ' + (index + 1) + ' of ' + batch.items.length,
+  });
+  const current = $('batchTabs').children[index];
+  const list = $('batchTabs');
+  list.scrollLeft = current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2;
+}
+function beginBatch(items, sample = false) {
+  batch = { index: 0, items, sample };
+  document.body.classList.remove('wide');
+  openItem(0);
+}
+function startBatchDemo() {
+  const samples = [
+    {
+      title: 'Support ticket',
+      color: '#35345e',
+      fields: ['nina@example.test', '192.0.2.44', '1234567890123'],
+    },
+    {
+      title: 'Shipping update',
+      color: '#134745',
+      fields: ['maya@example.test', '192.0.2.88', '5486231970261'],
+    },
+    {
+      title: 'Order enquiry',
+      color: '#58304d',
+      fields: ['omar@example.test', '192.0.2.62', '8163205179264'],
+    },
+  ];
+  beginBatch(
+    samples.map((ticket) => itemFor(exampleSheet(ticket))),
+    true,
+  );
+}
+function syncBatch() {
+  const active = !!batch;
+  $('queue').hidden = $('batchPanel').hidden = !active;
+  document.querySelector('.panel.export').hidden = active;
+  $('repeatMask').hidden = !active || !masks[selected] || batch.items.length < 2;
+  $('exampleText').textContent = active ? 'Close batch' : 'Reload demo';
+  if (!active) {
+    $('batchTabs').replaceChildren();
+    return;
+  }
+  stashBatch();
+  const { index, items, sample } = batch;
+  $('batchLabel').textContent = sample ? 'Sample batch' : 'Screenshot batch';
+  $('batchScan').hidden = !hasOCR;
+  $('batchRemove').disabled = items.length === 1;
+  const tabs = $('batchTabs');
+  if (tabs.children.length !== items.length) {
+    tabs.replaceChildren();
+    items.forEach((_, n) => {
+      const b = document.createElement('button');
+      b.className = 'mini';
+      b.onclick = () => {
+        if (busy || drag || n === batch.index) return;
+        stashBatch();
+        openItem(n);
+      };
+      tabs.append(b);
+    });
+  }
+  let count = 0;
+  items.forEach((item, n) => {
+    const b = tabs.children[n],
+      done = reviewed(item);
+    if (done) count++;
+    b.setAttribute('aria-pressed', n === index);
+    b.classList.toggle('done', done);
+    b.setAttribute('aria-label', 'Image ' + (n + 1) + (done ? ', reviewed' : ', needs review'));
+    const number = String(n + 1).padStart(2, '0');
+    const tag = document.createElement('span');
+    tag.textContent = done
+      ? 'Reviewed'
+      : item.masks.length
+        ? item.masks.length + (item.masks.length === 1 ? ' mask' : ' masks')
+        : item.scan
+          ? 'Check'
+          : 'Pending';
+    b.replaceChildren(icon(done ? 'check' : 'batch'), number, tag);
+  });
+  const current = items[index],
+    done = reviewed(current),
+    ready = count === items.length;
+  $('batchMeter').max = items.length;
+  $('batchMeter').value = count;
+  $('batchCount').textContent = count + ' of ' + items.length + ' reviewed';
+  $('approve').disabled = ready;
+  $('approve').querySelector('span').textContent = ready
+    ? 'All reviewed'
+    : done
+      ? 'Next unreviewed'
+      : count === items.length - 1
+        ? 'Approve image'
+        : 'Approve and next';
+  $('zipBatch').disabled = !ready;
+  $('zipBatch').className = ready ? 'primary' : 'dark';
+  $('batchHint').textContent = ready
+    ? 'Your images are ready. The ZIP excludes original files and names.'
+    : done
+      ? 'Reviewed. Editing this image resets its approval.'
+      : current.scan === 'partial'
+        ? 'Scan limited to 100 matches. Check the whole image manually.'
+        : !masks.length
+          ? current.scan
+            ? 'No masks. Check for missed details or draw a cover.'
+            : hasOCR
+              ? 'Scan all or draw masks, then review each image.'
+              : 'Draw masks and review each image.'
+          : masks.some(cosmetic)
+            ? 'Blur and mosaic can reveal details. Choose Ink for sensitive areas.'
+            : 'Check the whole image for missed details before approving.';
+}
+function importSelection(files) {
+  if (files.length > 1) return importBatch([...files]);
+  return ingest(files[0]);
+}
+async function importBatch(files) {
+  if (!files.length) return;
+  if (files.length > 20 || files.some((f) => !/^image\/(jpeg|webp|png)$/.test(f.type)))
+    return toast('Select up to 20 PNG, JPEG or WebP images. Import video separately.');
+  if (files.reduce((n, f) => n + f.size, 0) > 64000000)
+    return toast('Choose a set of images under 64 MB.');
+  if (!replaceOK()) return;
+  await analyze('Preparing screenshots', 'Opening images on this device.', async (signal) => {
+    const items = [];
+    let pixelsUsed = 0;
+    for (const [i, file] of files.entries()) {
+      signal.throwIfAborted();
+      $('analysisStatus').textContent = 'Opening image ' + (i + 1) + ' of ' + files.length;
+      const bitmap = await createImageBitmap(file).catch(() => {
+        throw Error('Cannot open image ' + (i + 1) + '. Check the file and retry.');
+      });
+      try {
+        const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+        const w = Math.max(1, Math.round(bitmap.width * scale)),
+          h = Math.max(1, Math.round(bitmap.height * scale));
+        pixelsUsed += w * h;
+        if (pixelsUsed > 32000000)
+          throw Error('This batch exceeds 32 megapixels after resizing. Choose fewer files.');
+        const el = canvas(w, h),
+          pen = el.getContext('2d', { alpha: false });
+        pen.fillStyle = '#fff';
+        pen.fillRect(0, 0, w, h);
+        pen.drawImage(bitmap, 0, 0, w, h);
+        items.push(itemFor(el));
+      } finally {
+        bitmap.close();
+      }
+      $('analysisProgress').value = (i + 1) / files.length;
+    }
+    signal.throwIfAborted();
+    beginBatch(items);
+    return items.length + ' images ready. Inspect every image before sharing.';
+  });
+}
+$('batchDemo').onclick = () => {
+  if (replaceOK()) startBatchDemo();
+};
+$('batchOpen').onclick = () => {
+  if (busy || live || drag) return;
+  pause();
+  $('batchDialog').showModal();
+};
+$('batchCancel').onclick = () => $('batchDialog').close();
+$('chooseBatch').onclick = () => {
+  $('batchDialog').close();
+  $('batchFiles').click();
+};
+$('batchFiles').onchange = (e) => {
+  importBatch([...e.target.files]);
+  e.target.value = '';
+};
+$('tryBatch').onclick = () => {
+  $('batchDialog').close();
+  if (replaceOK()) startBatchDemo();
+};
+$('batchRemove').onclick = () => {
+  if (
+    !batch ||
+    busy ||
+    drag ||
+    batch.items.length === 1 ||
+    !confirm('Remove this image and its edits from the batch? The original file stays unchanged.')
+  )
+    return;
+  batch.items.splice(batch.index, 1);
+  openItem(Math.min(batch.index, batch.items.length - 1));
+};
+function appendToItem(item, additions) {
+  if (!additions.length) return;
+  item.history.push({
+    masks: structuredClone(item.masks),
+    selected: item.selected,
+    style: item.style,
+  });
+  if (item.history.length > 80) item.history.shift();
+  item.future = [];
+  item.reviewed = null;
+  item.selected = item.masks.length;
+  for (const { label, ...fields } of additions) {
+    item.masks.push({ ...fields, name: label + ' · ' + ++item.serial });
+  }
+}
+$('repeatMask').onclick = () => {
+  if (!batch || busy || drag || !masks[selected]) return;
+  const chosen = masks[selected];
+  if (
+    !confirm(
+      'Add this mask at the same relative position on every other image? Existing masks stay. Check the placement on each image, especially when layouts differ.',
+    )
+  )
+    return;
+  stashBatch();
+  let changed = 0;
+  for (const [i, item] of batch.items.entries()) {
+    if (
+      i === batch.index ||
+      item.masks.some((m) =>
+        ['x', 'y', 'w', 'h', 'style', 'strength'].every((k) => m[k] === chosen[k]),
+      )
+    )
+      continue;
+    appendToItem(item, [
+      { ...boundsOf(chosen), style: chosen.style, strength: chosen.strength, label: 'Shared mask' },
+    ]);
+    changed++;
+  }
+  syncBatch();
+  toast(
+    changed
+      ? 'Copied to ' +
+          changed +
+          ' other image' +
+          (changed === 1 ? '' : 's') +
+          '. Check each placement.'
+      : 'This mask is already on every image.',
+  );
+};
+$('batchScan').onclick = () => {
+  if (!batch || !hasOCR || drag || busy) return;
+  stashBatch();
+  analyze('Scanning screenshots', 'Reading images on this device.', async (signal) => {
+    const pending = [];
+    for (const [n, item] of batch.items.entries()) {
+      $('analysisStatus').textContent =
+        'Image ' + (n + 1) + ' of ' + batch.items.length + ' · Offline English OCR';
+      const result = await findScreenshotBoxes(
+        item.el,
+        item.el.width,
+        item.el.height,
+        item.masks,
+        signal,
+      );
+      pending.push(result);
+      $('analysisProgress').value = pending.length / batch.items.length;
+      await breathe();
+      signal.throwIfAborted();
+    }
+    // No edits until every scan finishes. A cancelled or failed scan leaves the queue intact.
+    let count = 0;
+    for (const [n, { fresh, partial }] of pending.entries()) {
+      const item = batch.items[n];
+      if (partial) item.reviewed = null;
+      item.scan = partial ? 'partial' : 'scanned';
+      count += fresh.length;
+      appendToItem(
+        item,
+        fresh.map(({ kind, ...box }) => ({
+          ...box,
+          label: scanLabels[kind],
+          style: 'stripe',
+          strength: 48,
+        })),
+      );
+    }
+    openItem(batch.index);
+    return count + ' new masks across ' + pending.length + ' images. Review each image.';
+  });
+};
+$('approve').onclick = () => {
+  if (!batch || busy || drag) return;
+  stashBatch();
+  const item = batch.items[batch.index];
+  if (!reviewed(item)) {
+    if (
+      !masks.length &&
+      !confirm('This image has no masks. Include its entire visible content in the ZIP?')
+    )
+      return;
+    if (
+      masks.some(cosmetic) &&
+      !confirm(
+        'Blur and mosaic can leave details recognizable. Approve this image with these effects?',
+      )
+    )
+      return;
+    item.reviewed = JSON.stringify(masks);
+  }
+  const next = batch.items.findIndex((x, i) => i > batch.index && !reviewed(x));
+  const target = next === -1 ? batch.items.findIndex((x) => !reviewed(x)) : next;
+  if (target !== -1) {
+    openItem(target);
+    $('queue').scrollIntoView({ block: 'nearest' });
+  } else {
+    syncBatch();
+    $('zipBatch').focus();
+  }
+};
+$('zipBatch').onclick = () => {
+  if (!batch || drag || busy) return;
+  stashBatch();
+  if (!batch.items.every(reviewed)) return;
+  analyze('Building ZIP', 'Painting each reviewed image.', async (signal) => {
+    const pngs = [];
+    for (const item of batch.items) {
+      signal.throwIfAborted();
+      if (!reviewed(item)) throw Error('An image changed. Review it again.');
+      const out = canvas(item.el.width, item.el.height);
+      const pen = out.getContext('2d', { alpha: false });
+      pen.drawImage(item.el, 0, 0);
+      cover(pen, item.masks);
+      const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+      out.width = out.height = 1;
+      if (!blob) throw Error('PNG export failed. Try a smaller batch.');
+      pngs.push(new Uint8Array(await blob.arrayBuffer()));
+      $('analysisProgress').value = pngs.length / batch.items.length;
+      await breathe();
+    }
+    signal.throwIfAborted();
+    const link = document.createElement('a');
+    link.download = 'masktake-images.zip';
+    const url = (link.href = URL.createObjectURL(pngArchive(pngs)));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return 'ZIP prepared with ' + pngs.length + ' PNG files.';
+  });
 };
 
 // controls.js
@@ -2774,6 +3238,10 @@ $('strength').oninput = () => {
   stopComparing();
   if (!strengthStart || strengthStart.mask !== mask) strengthStart = { mask, before: snapshot() };
   mask.strength = +$('strength').value;
+  if (batch) {
+    resetReview();
+    syncBatch();
+  }
   $('powerValue').value = mask.strength;
   render();
 };
@@ -2843,6 +3311,12 @@ const sampleLinks = {
 };
 function startStudio() {
   // The fragment is a fixed sample selector. It is never interpreted as input.
+  if (location.hash === '#batch') return startBatchDemo();
+  if (location.hash === '#batch-import') {
+    openCar(false);
+    $('batchOpen').click();
+    return;
+  }
   if (sampleLinks[location.hash]) {
     demo();
     $(sampleLinks[location.hash]).click();

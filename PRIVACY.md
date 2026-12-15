@@ -1,6 +1,6 @@
 # Masktake privacy policy
 
-Effective December 15, 2026 · Version 0.4.0
+Effective December 15, 2026 · Version 0.5.0
 
 Masktake is an open-source editor and optional Chrome extension maintained by najeebulhussan. It processes your inputs on your device to cover private details for an export. The maintainer does not receive, sell or share your screen, files, recognized text or page contents. No account, tracking ID, ad service or analytics service is used.
 
@@ -32,9 +32,15 @@ Selecting Copy PNG writes the reviewed PNG to your system clipboard. Clipboard m
 
 Review the exported file before posting. If a real secret has already been exposed, follow your organization's incident response process. Avoid including private clips or actual secrets in public bug reports.
 
+## Batch screenshots
+
+When you select several images, the editor keeps working copies, masks and separate undo histories in this tab. It renders still images with a solid white background and a maximum edge of 1920 pixels. The review queue uses image numbers. Choosing Scan all runs the local English text detector on each image in sequence. Only the current batch is kept by the editor. Replacing it or closing the page discards the session.
+
+The ZIP contains newly rendered PNG files under generated names. It excludes original files, original names, OCR text, mask names and edit history. The pictures can still reveal details you did not mask. You can explicitly approve an image without masks. Review is a human decision. Check where copied covers land if the layout or dimensions change.
+
 ## Screenshot text detection
 
-Scan text runs only when selected on a still image. The packaged editor sends a local raster of the current image to a temporary worker that runs bundled English OCR. Recognized text is matched against common email, IPv4 and long-number patterns in the worker. It returns only box positions, pattern types and a limit flag. The worker terminates after a scan or cancellation. It never contacts an OCR service. A maximum of 100 suggestions can be added per scan. Small text, low contrast, unusual fonts and unsupported languages can cause errors.
+Scan text and Scan all run only when selected on still images. The packaged editor sends a local raster of the current image to a temporary worker that runs bundled English OCR. Recognized text is matched against common email, IPv4 and long-number patterns in the worker. It returns only box positions, pattern types and a limit flag. The worker terminates after a scan or cancellation. It never contacts an OCR service. A maximum of 100 suggestions can be added per scan. Small text, low contrast, unusual fonts and unsupported languages can cause errors.
 
 ## Text excerpts
 

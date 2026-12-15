@@ -1,3 +1,4 @@
+import { verifyBatch } from './batch.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
@@ -140,6 +141,7 @@ try {
       'overflow at ' + width,
     );
   }
+  await verifyBatch(page, shot);
   assert.deepEqual(failures, []);
   console.log('PASS imported video, responsive layout and offline execution');
   if (store) {
