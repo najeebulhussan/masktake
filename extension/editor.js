@@ -411,7 +411,7 @@ function seedTracker(frame, width, height, rect) {
   };
 }
 
-function followPatch(seed, frame) {
+function followPatch(seed, frame, liveMode = false) {
   const { width, height, w, h, offsets, values, spread, rect } = seed;
   if (frame.length !== width * height) return null;
   const radius = Math.min(38, Math.max(15, Math.round(Math.max(width, height) * 0.045)));
@@ -437,13 +437,16 @@ function followPatch(seed, frame) {
         by = y;
       }
     }
-  if (best > Math.min(26, spread * 0.5)) return null;
+  // In live output there is no frame-by-frame review. Reject weaker matches
+  // and candidates that barely beat another location in the search area.
+  if (best > (liveMode ? Math.min(21, spread * 0.38) : Math.min(26, spread * 0.5))) return null;
+  const closeScore = liveMode ? best * 1.25 + 2 : best * 1.13 + 1.1;
   // Ignore close neighbours of the winning peak when checking uniqueness.
   k = 0;
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const score = scores[k++];
-      if ((Math.abs(x - bx) > 3 || Math.abs(y - by) > 3) && score <= best * 1.13 + 1.1) return null;
+      if ((Math.abs(x - bx) > 3 || Math.abs(y - by) > 3) && score <= closeScore) return null;
     }
   seed.x = bx;
   seed.y = by;
@@ -452,6 +455,31 @@ function followPatch(seed, frame) {
     y: Math.min(1 - rect.h, Math.max(0, rect.y + (by - seed.originY) / height)),
     w: rect.w,
     h: rect.h,
+  };
+}
+
+// A live target must also be unique in its starting neighbourhood. The seed
+// stays constant throughout the session so slow changes cannot retrain it.
+function liveReference(frame, width, height, rect) {
+  const seed = seedTracker(frame, width, height, rect);
+  if (!seed || seed.spread < 14 || !followPatch(seed, frame, true)) return null;
+  return seed;
+}
+
+// Allow two sample pixels for rounding and subpixel motion on each side.
+// This margin affects only the cover, never the reference or its position.
+function followCover(mask, width, height) {
+  const margin = Math.max(2, Math.ceil((Math.max(width, height) * 2) / 480));
+  const dx = margin / width,
+    dy = margin / height;
+  const x = Math.max(0, mask.x - dx),
+    y = Math.max(0, mask.y - dy);
+  return {
+    ...mask,
+    x,
+    y,
+    w: Math.min(1, mask.x + mask.w + dx) - x,
+    h: Math.min(1, mask.y + mask.h + dy) - y,
   };
 }
 
@@ -1483,6 +1511,7 @@ function dispatchScene(c, t) {
 // app.js
 const $ = (id) => document.getElementById(id);
 const icons = {
+  follow: 'M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   stream: 'M11 17a5 5 0 1 1 2 0M7 20a9 9 0 1 1 10 0M12 13v9M12 12h.01',
   shield: 'M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6zM9 10v5M15 10v5',
   output: 'M3 5h18v12H3zM12 17v4M8 21h8',
@@ -1586,7 +1615,9 @@ function toast(msg) {
   toastTimer = setTimeout(() => ($('toast').hidden = true), 5500);
 }
 function activeMasks(at) {
-  return masks.map((mask) => posed(mask, at));
+  return masks.map((mask) =>
+    mask.follow && live?.feed ? followCover(mask, view.width, view.height) : posed(mask, at),
+  );
 }
 function render() {
   if (src.scene) src.scene(ctx, time);
@@ -1599,6 +1630,7 @@ function render() {
   outline();
 }
 function outline() {
+  if (live?.feed) positionFollowers();
   reviewFocus();
   const m = posed(masks[selected], time),
     s = $('selection');
@@ -1859,6 +1891,7 @@ function pick(i) {
   updateKeys();
   if (masks[i]) style = masks[i].style;
   syncTools();
+  if (live?.feed) syncFollow();
   syncBatch();
   syncVideoReview();
   outline();
@@ -1897,6 +1930,12 @@ function refresh() {
     const select = document.createElement('button');
     select.className = 'plain';
     select.append(tile, label);
+    if (m.follow) {
+      const badge = document.createElement('small');
+      badge.className = 'followBadge';
+      badge.textContent = 'Follow';
+      select.append(badge);
+    }
     select.onclick = () => {
       pause();
       pick(i);
@@ -2512,8 +2551,8 @@ async function readScreen(session) {
         }
         const raw = session.raw;
         raw.getContext('2d').drawImage(frame, 0, 0, raw.width, raw.height);
-        render();
-        if (session.feed) sendOutputFrame(session);
+        if (session.feed) renderOutputSource(session);
+        else render();
         if (session.movie) {
           const s = (performance.now() - session.begin) / 1000;
           if (s >= 60) {
@@ -2563,6 +2602,8 @@ async function captureSource(streaming) {
     if (streaming)
       track.onmute = () => {
         if (live === session && session.raw) {
+          session.feed.interrupted = true;
+          session.feed.matches = new WeakMap();
           hideOutput(session.feed);
           toast('Source interrupted. Check the preview before showing the feed again.');
         }
@@ -3676,6 +3717,220 @@ $('scanDemo').onclick = () => {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play();
 };
 
+// follow.js
+// Only the Follow intent is part of undo history. Pixel samples belong to
+// the current session. Restoring or repositioning a mask invalidates its
+// reference, so stale positions must be checked before showing the feed.
+const maxFollowers = 3;
+function lostFollower(feed) {
+  return masks.find((m) => m.follow && !feed.matches.has(m));
+}
+function sampleSource(session) {
+  const { feed, raw } = session;
+  const pen = (feed.sample ??= canvas(...fit(raw.width, raw.height, 480)).getContext('2d', {
+    alpha: false,
+    willReadFrequently: true,
+  }));
+  if (pen.isContextLost()) throw Error('Tracking preview unavailable.');
+  pen.drawImage(raw, 0, 0, pen.canvas.width, pen.canvas.height);
+  const data = luminance(pen);
+  pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height);
+  return data;
+}
+function startFollowing(mask) {
+  const feed = live.feed;
+  if (feed.interrupted || mask.locked || feed.showing) return;
+  if (!mask.follow && masks.filter((m) => m.follow).length >= maxFollowers) return;
+  let seed;
+  try {
+    const data = sampleSource(live);
+    const { width, height } = feed.sample.canvas;
+    seed = liveReference(data, width, height, boundsOf(mask));
+  } catch {
+    return finishLive('Tracking unavailable. Check your source and reopen Stream.');
+  }
+  if (!mask.follow) {
+    remember();
+    mask.follow = true;
+  }
+  if (seed) feed.matches.set(mask, seed);
+  else {
+    feed.matches.delete(mask);
+    toast('No unique match. Include more distinct edges or choose Make fixed.');
+  }
+  refresh();
+}
+function renderOutputSource(session) {
+  const { feed } = session;
+  if (feed.interrupted && !session.stream.getVideoTracks()[0].muted) {
+    feed.interrupted = false;
+    syncOutput();
+  }
+  let data, lost;
+  for (const mask of masks) {
+    if (!mask.follow) continue;
+    const seed = feed.matches.get(mask);
+    if (!seed) continue;
+    data ??= sampleSource(session);
+    const box = followPatch(seed, data, true);
+    if (box) Object.assign(mask, box);
+    else {
+      feed.matches.delete(mask);
+      lost ??= mask;
+    }
+  }
+  // Decide on this exact raw frame before compositing and mirroring it.
+  // Never send a frame at the last known location after a rejected match.
+  if (lost) {
+    hideOutput(feed);
+    if (!drag) pick(masks.indexOf(lost));
+  }
+  render();
+  sendOutputFrame(session);
+}
+function positionFollowers() {
+  for (const mark of $('followMarks').children) {
+    const m = masks[Number(mark.dataset.index)];
+    if (!m?.follow) continue;
+    Object.assign(mark.style, { left: pct(m.x), top: pct(m.y), width: pct(m.w), height: pct(m.h) });
+    mark.classList.toggle('below', m.y < 0.12);
+  }
+}
+function followHint(feed, current, lost, retry, full) {
+  if (feed.interrupted) return 'Wait for a fresh frame, then check your masks.';
+  if (lost)
+    return retry
+      ? 'Align the mask with the target and reacquire it. Output stays hidden.'
+      : 'Select a mask marked Check to resume tracking.';
+  if (feed.showing) return 'Only the editor shows tracking guides. Press Esc to hide the feed.';
+  if (!current) return 'Draw a mask around a distinctive detail while it is still.';
+  if (current.locked) return 'Unlock this mask to follow motion.';
+  if (full) return 'Three masks are following. Make one fixed to add another.';
+  if (!current.follow)
+    return 'Follow the selected detail as it moves. If the match fails, the shield returns.';
+  if (feed.practice)
+    return 'Open output and show the feed, then test what happens if the plate disappears.';
+  return 'Watch for drift. If a match fails, the shield returns.';
+}
+function syncFollow() {
+  const feed = live?.feed;
+  const panel = $('followPanel');
+  panel.hidden = !feed;
+  const marks = $('followMarks');
+  marks.replaceChildren();
+  if (!feed) return;
+  const current = masks[selected];
+  const lost = lostFollower(feed);
+  let count = 0;
+  masks.forEach((m, i) => {
+    if (!m.follow) return;
+    count++;
+    const mark = document.createElement('div');
+    mark.dataset.index = i;
+    const label = document.createElement('span');
+    const missing = !feed.matches.has(m);
+    mark.classList.toggle('lost', missing);
+    label.textContent = missing ? 'Check mask' : 'Tracking';
+    mark.append(label);
+    marks.append(mark);
+    const badge = $('layers').children[i]?.querySelector('.followBadge');
+    if (badge) {
+      badge.textContent = missing ? 'Check' : 'Follow';
+      badge.classList.toggle('lost', missing);
+    }
+  });
+  positionFollowers();
+  const full = count >= maxFollowers && !current?.follow;
+  const retry = current?.follow && !feed.matches.has(current);
+  const state = feed.interrupted
+    ? 'Source paused'
+    : lost
+      ? 'Tracking lost'
+      : count
+        ? 'Following ' + count + (count === 1 ? ' mask' : ' masks')
+        : 'Live Follow';
+  panel.classList.toggle('lost', !!lost || !!feed.interrupted);
+  panel.classList.toggle('following', count > 0);
+  $('followStatus').textContent = state;
+  $('followHint').textContent = followHint(feed, current, lost, retry, full);
+  $('followToggle').hidden = feed.showing || !current;
+  $('followToggle').disabled = !!current?.locked || full || !!feed.interrupted;
+  $('followToggle').textContent = current?.follow ? 'Make fixed' : 'Follow motion';
+  $('retryFollow').hidden = !retry || feed.showing || !!feed.interrupted;
+  $('testLoss').hidden = !feed.practice || !count || !!lost;
+  $('feedToggle').disabled = !outputReady(feed) || !!lost || !!feed.interrupted;
+  $('hint').textContent = lost
+    ? 'Check each flagged mask before showing the feed again.'
+    : feed.showing
+      ? 'Hide the feed to edit masks.'
+      : 'Draw a mask, then use Follow motion for moving details.';
+}
+$('followToggle').onclick = () => {
+  const m = masks[selected];
+  if (!live?.feed || !m || m.locked || drag || busy || streamLocked()) return;
+  if (!m.follow) return startFollowing(m);
+  remember();
+  live.feed.matches.delete(m);
+  delete m.follow;
+  refresh();
+};
+$('retryFollow').onclick = () => {
+  const m = masks[selected];
+  if (live?.feed && m?.follow && !drag && !busy && !streamLocked()) startFollowing(m);
+};
+
+// The demonstration supplies only the first rectangle. Every subsequent
+// location comes from the same image matcher used for a real screen.
+function followRehearsal() {
+  if (src && !replaceOK()) return;
+  const raw = canvas(1440, 810);
+  const pen = raw.getContext('2d');
+  const session = (live = { raw, feed: newOutput(true) });
+  const feed = session.feed;
+  let phase = 0;
+  const draw = () => coastScene(pen, 3 + 3 * Math.sin(phase));
+  feed.practice = draw;
+  draw();
+  setSource({
+    el: raw,
+    w: 1440,
+    h: 810,
+    duration: 0,
+    name: 'Coastal drive · live demo',
+    initial: [{ ...plateAt(3), name: 'License plate', style: defaultMaskStyle, strength: 48 }],
+  });
+  initOutput(session);
+  startFollowing(masks[0]);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  feed.animation = setInterval(() => {
+    if (live !== session || lostFollower(feed) || drag || (reduced.matches && !feed.showing))
+      return;
+    try {
+      phase += 0.025;
+      draw();
+      renderOutputSource(session);
+    } catch {
+      finishLive('Rehearsal stopped.');
+    }
+  }, 50);
+}
+$('followTry').onclick = () => {
+  $('streamSetup').close();
+  followRehearsal();
+};
+$('testLoss').onclick = () => {
+  const session = live;
+  if (!session?.feed?.practice || drag || busy) return;
+  // Obstruct the demo pixels. The normal matcher must independently reject
+  // the frame. Restore the same scene for a deliberate, private retry.
+  const pen = session.raw.getContext('2d');
+  pen.fillStyle = '#151b30';
+  pen.fillRect(0, 0, session.raw.width, session.raw.height);
+  renderOutputSource(session);
+  session.feed.practice();
+  renderOutputSource(session);
+};
+
 // output.js
 // A live output is a local presentation surface. The broadcaster captures this
 // window and handles its own audio and destination. Only the composited editor
@@ -3684,7 +3939,7 @@ const program = $('program');
 const programPen = program.getContext('2d', { alpha: false });
 const streamLocked = () => !!(live?.movie || live?.feed?.showing);
 function newOutput(rehearsal = false) {
-  return { rehearsal, showing: false, target: null, started: null };
+  return { rehearsal, showing: false, target: null, started: null, matches: new WeakMap() };
 }
 function outputReady(feed) {
   const target = feed.target;
@@ -3758,13 +4013,13 @@ function syncOutput() {
   $('streamBar').hidden = $('streamPanel').hidden = !feed;
   document.querySelector('.panel.export').hidden = !!feed || !!batch;
   $('stream').setAttribute('aria-pressed', !!feed);
+  syncFollow();
   if (!feed) return;
   const ready = outputReady(feed);
   const showing = feed.showing;
   $('streamBar').classList.toggle('sending', showing);
   $('streamStatus').textContent = showing ? 'Feed live' : ready ? 'Shield on' : 'Standby';
   $('streamType').textContent = feed.rehearsal ? 'Rehearsal' : 'Screen';
-  $('feedToggle').disabled = !ready;
   $('feedToggle').replaceChildren(
     icon(showing ? 'shield' : 'play'),
     showing ? 'Hide feed' : 'Show feed',
@@ -3781,9 +4036,6 @@ function syncOutput() {
     : ready
       ? 'Capture only “Masktake Output” in OBS or your call. Check the standby screen, then choose Show feed.'
       : 'Place masks, then open a separate window for OBS or a video call. It starts with the shield on.';
-  $('hint').textContent = showing
-    ? 'Masks are locked. Hide the feed to edit them.'
-    : 'Edit masks here while the feed is hidden. Keep your source layout fixed.';
   updateUptime(feed);
 }
 function updateUptime(feed) {
@@ -3807,6 +4059,8 @@ function endOutput(session) {
   const feed = session.feed;
   if (!feed) return;
   clearInterval(feed.animation);
+  if (feed.sample) feed.sample.canvas.width = 1;
+  feed.matches = new WeakMap();
   const target = feed.target;
   feed.target = null;
   feed.showing = false;
@@ -3827,6 +4081,7 @@ function endOutput(session) {
 function sendOutputFrame(session) {
   const feed = session.feed;
   if (!feed?.showing) return;
+  if (lostFollower(feed) || feed.interrupted) return hideOutput(feed);
   if (!outputReady(feed)) return loseOutput(feed, feed.target);
   if (ctx.isContextLost() || programPen.isContextLost()) {
     finishLive('Output stopped because the preview was interrupted.');
@@ -3919,6 +4174,7 @@ $('feedToggle').onclick = () => {
     feed = session?.feed;
   if (!feed || busy || drag) return;
   if (feed.showing) return hideOutput(feed);
+  if (lostFollower(feed) || feed.interrupted) return;
   if (!outputReady(feed)) return loseOutput(feed, feed.target);
   if (!feed.rehearsal) {
     const track = session.stream.getVideoTracks()[0];
@@ -3991,8 +4247,7 @@ function streamRehearsal() {
     if (!session.feed.showing && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     try {
       draw();
-      render();
-      sendOutputFrame(session);
+      renderOutputSource(session);
     } catch {
       finishLive('Rehearsal stopped.');
     }
@@ -4059,6 +4314,8 @@ function syncTools() {
   const mask = masks[selected];
   const locked = !!mask?.locked;
   $('tools').hidden = !mask;
+  $('lockMask').disabled = !!mask?.follow;
+  $('lockMask').title = mask?.follow ? 'Make fixed before locking this mask' : '';
   $('coords').hidden = !mask || $('adjust').getAttribute('aria-expanded') !== 'true';
   $('lockMask').replaceChildren(icon(locked ? 'unlock' : 'lock'), locked ? 'Unlock' : 'Lock');
   $('lockMask').setAttribute('aria-pressed', locked);
@@ -4112,6 +4369,7 @@ $('duplicate').onclick = () => {
     masks[selected].name.slice(0, 30) + ' copy ' + ++serial,
   );
   delete copy.demoPlate;
+  delete copy.follow;
   masks.push(copy);
   selected = masks.length - 1;
   refresh();
@@ -4207,6 +4465,7 @@ const sampleLinks = {
 };
 function startStudio() {
   // The fragment is a fixed sample selector. It is never interpreted as input.
+  if (location.hash === '#follow') return followRehearsal();
   if (location.hash === '#stream') return streamRehearsal();
   if (location.hash === '#batch') return startBatchDemo();
   if (location.hash === '#batch-import') {

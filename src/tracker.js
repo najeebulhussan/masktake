@@ -40,7 +40,7 @@ export function seedTracker(frame, width, height, rect) {
   };
 }
 
-export function followPatch(seed, frame) {
+export function followPatch(seed, frame, liveMode = false) {
   const { width, height, w, h, offsets, values, spread, rect } = seed;
   if (frame.length !== width * height) return null;
   const radius = Math.min(38, Math.max(15, Math.round(Math.max(width, height) * 0.045)));
@@ -66,13 +66,16 @@ export function followPatch(seed, frame) {
         by = y;
       }
     }
-  if (best > Math.min(26, spread * 0.5)) return null;
+  // In live output there is no frame-by-frame review. Reject weaker matches
+  // and candidates that barely beat another location in the search area.
+  if (best > (liveMode ? Math.min(21, spread * 0.38) : Math.min(26, spread * 0.5))) return null;
+  const closeScore = liveMode ? best * 1.25 + 2 : best * 1.13 + 1.1;
   // Ignore close neighbours of the winning peak when checking uniqueness.
   k = 0;
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const score = scores[k++];
-      if ((Math.abs(x - bx) > 3 || Math.abs(y - by) > 3) && score <= best * 1.13 + 1.1) return null;
+      if ((Math.abs(x - bx) > 3 || Math.abs(y - by) > 3) && score <= closeScore) return null;
     }
   seed.x = bx;
   seed.y = by;
@@ -81,5 +84,30 @@ export function followPatch(seed, frame) {
     y: Math.min(1 - rect.h, Math.max(0, rect.y + (by - seed.originY) / height)),
     w: rect.w,
     h: rect.h,
+  };
+}
+
+// A live target must also be unique in its starting neighbourhood. The seed
+// stays constant throughout the session so slow changes cannot retrain it.
+export function liveReference(frame, width, height, rect) {
+  const seed = seedTracker(frame, width, height, rect);
+  if (!seed || seed.spread < 14 || !followPatch(seed, frame, true)) return null;
+  return seed;
+}
+
+// Allow two sample pixels for rounding and subpixel motion on each side.
+// This margin affects only the cover, never the reference or its position.
+export function followCover(mask, width, height) {
+  const margin = Math.max(2, Math.ceil((Math.max(width, height) * 2) / 480));
+  const dx = margin / width,
+    dy = margin / height;
+  const x = Math.max(0, mask.x - dx),
+    y = Math.max(0, mask.y - dy);
+  return {
+    ...mask,
+    x,
+    y,
+    w: Math.min(1, mask.x + mask.w + dx) - x,
+    h: Math.min(1, mask.y + mask.h + dy) - y,
   };
 }

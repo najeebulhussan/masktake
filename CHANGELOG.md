@@ -1,5 +1,12 @@
 # Changes
 
+## 0.8.0
+
+- Enable **Follow motion** on up to three masks in Stream. Mix moving and fixed covers, with Blur selected by default.
+- Check each incoming frame before sending it to the viewer. A rejected match activates the shield and marks the affected layer for review. Reacquiring a target leaves the viewer hidden until you choose **Show feed**.
+- Try **Stream → Try Live Follow** with a fictional moving car. **Test loss** interrupts the visual match to rehearse recovery without sharing a screen.
+- Keep the original pixel samples local and outside undo history. The tracker can drift. Rehearse and check the viewer before sharing.
+
 ## 0.7.0
 
 - Use Stream to send a masked screen to a separate local window for capture by OBS or a video call. Audio and broadcast destinations stay in the broadcaster.

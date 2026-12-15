@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const icons = {
+  follow: 'M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   stream: 'M11 17a5 5 0 1 1 2 0M7 20a9 9 0 1 1 10 0M12 13v9M12 12h.01',
   shield: 'M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6zM9 10v5M15 10v5',
   output: 'M3 5h18v12H3zM12 17v4M8 21h8',
@@ -103,7 +104,9 @@ function toast(msg) {
   toastTimer = setTimeout(() => ($('toast').hidden = true), 5500);
 }
 function activeMasks(at) {
-  return masks.map((mask) => posed(mask, at));
+  return masks.map((mask) =>
+    mask.follow && live?.feed ? followCover(mask, view.width, view.height) : posed(mask, at),
+  );
 }
 function render() {
   if (src.scene) src.scene(ctx, time);
@@ -116,6 +119,7 @@ function render() {
   outline();
 }
 function outline() {
+  if (live?.feed) positionFollowers();
   reviewFocus();
   const m = posed(masks[selected], time),
     s = $('selection');
@@ -376,6 +380,7 @@ function pick(i) {
   updateKeys();
   if (masks[i]) style = masks[i].style;
   syncTools();
+  if (live?.feed) syncFollow();
   syncBatch();
   syncVideoReview();
   outline();
@@ -414,6 +419,12 @@ function refresh() {
     const select = document.createElement('button');
     select.className = 'plain';
     select.append(tile, label);
+    if (m.follow) {
+      const badge = document.createElement('small');
+      badge.className = 'followBadge';
+      badge.textContent = 'Follow';
+      select.append(badge);
+    }
     select.onclick = () => {
       pause();
       pick(i);
@@ -1029,8 +1040,8 @@ async function readScreen(session) {
         }
         const raw = session.raw;
         raw.getContext('2d').drawImage(frame, 0, 0, raw.width, raw.height);
-        render();
-        if (session.feed) sendOutputFrame(session);
+        if (session.feed) renderOutputSource(session);
+        else render();
         if (session.movie) {
           const s = (performance.now() - session.begin) / 1000;
           if (s >= 60) {
@@ -1080,6 +1091,8 @@ async function captureSource(streaming) {
     if (streaming)
       track.onmute = () => {
         if (live === session && session.raw) {
+          session.feed.interrupted = true;
+          session.feed.matches = new WeakMap();
           hideOutput(session.feed);
           toast('Source interrupted. Check the preview before showing the feed again.');
         }

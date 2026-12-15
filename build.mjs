@@ -26,6 +26,7 @@ const js = bundle([
   'assist',
   'batch',
   'review',
+  'follow',
   'output',
   'controls',
 ]);

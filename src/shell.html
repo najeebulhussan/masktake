@@ -65,6 +65,7 @@
       <canvas id="view" width="1440" height="810" aria-label="Clip preview. Drag to draw a mask. Select a mask in the list to adjust with arrow keys." tabindex="0"></canvas>
       <div id="beforeTag" hidden>Original demo · Preview only</div>
       <div id="scanFocus" hidden></div>
+      <div id="followMarks" aria-hidden="true"></div>
       <div id="selection" hidden><b></b><b></b><b></b><b></b></div>
     </div>
   </div>
@@ -98,6 +99,18 @@
     </div>
   </div>
   <div id="live" hidden><span id="timer"></span><span class="spacer"></span><button id="discard">Cancel</button><button class="dark" id="start">Start recording</button></div>
+  <section id="followPanel" hidden aria-label="Live Follow">
+    <i data-icon="follow"></i>
+    <div class="followDetails" role="status">
+      <strong id="followStatus">Live Follow</strong>
+      <span id="followHint"></span>
+    </div>
+    <div class="followActions">
+      <button class="mini" id="testLoss" hidden title="Cover the car in this demo to interrupt tracking">Test loss</button>
+      <button class="mini" id="followToggle">Follow motion</button>
+      <button class="mini" id="retryFollow" hidden>Reacquire</button>
+    </div>
+  </section>
   <div id="caution" hidden>
     <i data-icon="warn"></i><span id="risk"></span><button class="mini" id="solidify">Use solid masks</button>
   </div>
@@ -186,9 +199,9 @@
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.7.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.8.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
 <dialog id="streamSetup" aria-labelledby="streamTitle">
-  <div class="row"><i data-icon="stream"></i><h2 id="streamTitle">Live stream</h2></div>
+  <div class="row"><i data-icon="stream"></i><h2 id="streamTitle">Live stream</h2><span class="spacer"></span><button class="plain mini" id="streamCancel">Cancel</button></div>
   <p>Choose a tab or window and add masks in private. The separate output starts behind a shield.</p>
   <ol>
     <li>Choose <b>Open output</b> to create the viewer window.</li>
@@ -197,7 +210,7 @@
   </ol>
   <p class="hint">Video only. Start your broadcast and manage audio in OBS. Keep the window layout fixed and avoid sharing the desktop.</p>
   <button class="primary" id="streamChoose"><i data-icon="output"></i>Choose source</button>
-  <div class="row"><button id="streamCancel">Cancel</button><button id="streamTry">Try live demo</button></div>
+  <div class="row"><button id="streamTry">Try live demo</button><button id="followTry"><i data-icon="follow"></i>Try Live Follow</button></div>
 </dialog>
 <dialog id="batchDialog" aria-labelledby="batchTitle">
   <div class="row"><i data-icon="batch"></i><h2 id="batchTitle">Batch screenshots</h2></div>
@@ -230,6 +243,7 @@
   <p><b>Choose an effect</b><br>New masks start with Blur. Choose a different style before drawing or scanning to apply it to new masks. Ink, Stripe and Paper paint opaque covers. Blur and Mosaic leave visual information behind. Use an opaque cover for secrets. Use Zoom for fine adjustments, Size to enter editor pixel coordinates, Duplicate to copy a path and Lock to prevent accidental changes.</p>
   <p><b>Stream to OBS or a call</b><br>Click Stream to choose a screen source or rehearse with fictional data. Draw masks, then open the output. Choose only Masktake Output in your broadcaster. Show feed locks masks. Hide feed or press Esc in a Masktake window before editing. Stop the broadcast in OBS or leave the call before ending the output. The editor never handles stream keys or audio.</p>
   <p><b>Try the moving car</b><br>Use Original to see the fictional plate, then return to the edited view. Re-track runs the tracker from the beginning of the sample. The initial path is prepared. Original is available only for built-in examples.</p>
+  <p><b>Live Follow</b><br>In Stream, draw around a distinct object while it is still and select <b>Follow motion</b>. Up to three masks can follow nearby movement. The editor shows tracking brackets. If a target is lost the viewer returns to the shield. Reposition the mask, choose <b>Reacquire</b>, check the preview, then show the feed again. Make fixed stops following. Similar objects, resizing and rapid movement can fool the tracker. Rehearse with fictional data first.</p>
   <p><b>Scan a screenshot</b><br>Use <b>Scan text</b> in the full build to look for email addresses, IPv4 addresses and long numbers. Check each suggested mask. The English model can miss text. Draw additional masks as needed.</p>
   <p><b>Batch screenshots</b><br>Choose Batch, drop multiple images or try the three samples. Scan all in the full build, then inspect each image. Copy a selected mask to the same relative area on every image. Approve each image to unlock the ZIP. Changing a mask resets that image’s review. The ZIP contains numbered, flattened PNG files.</p>
   <p><b>Scan a recording</b><br>Choose Video scan to try the delivery demo. In the full build, Scan video samples up to 24 evenly spaced frames inside the trim. Choose ½, 1 or 2 frames per second. Click a timestamp to inspect a finding, then use + for one location or Blur all for the set. These masks stay fixed throughout the clip. Use solid masks converts unlocked effects to Ink. Only opaque masks earn checkmarks at sampled times. Clear removes findings and keeps your masks. English OCR can miss details between frames and in sampled images.</p>

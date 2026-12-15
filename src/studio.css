@@ -2122,3 +2122,146 @@ progress {
     padding: 0 5px;
   }
 }
+
+/* The guides sit outside both the source and the output canvases. */
+#followMarks > div {
+  position: absolute;
+  pointer-events: none;
+  color: #87f7d6;
+  outline: 2px solid currentColor;
+  box-shadow: 0 0 0 3px #172c428c;
+}
+#followMarks > div.lost {
+  color: #ffcf82;
+}
+#followMarks span {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: -2px;
+  padding: 3px 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font:
+    600 11px/1.25 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+  background: #101629ee;
+  border-radius: 5px;
+}
+#followMarks span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+#followMarks .below span {
+  bottom: auto;
+  top: calc(100% + 5px);
+}
+#followPanel {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #f6f7fc;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+}
+#followPanel > svg {
+  flex: none;
+  color: #5842b8;
+  width: 23px;
+  height: 23px;
+}
+#followPanel.following {
+  background: #eafaf5;
+}
+#followPanel.following > svg,
+#followPanel.following strong {
+  color: #116049;
+}
+#followPanel.lost {
+  background: #fff3e9;
+}
+#followPanel.lost > svg,
+#followPanel.lost strong {
+  color: #913b0f;
+}
+.followDetails {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+#followStatus {
+  font-size: 14px;
+  letter-spacing: -0.15px;
+}
+#followHint {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #505469;
+}
+.followActions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.followActions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.followActions button {
+  white-space: nowrap;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+#followPanel:not(.following) #followToggle,
+#retryFollow {
+  background: #282541;
+  border-color: #282541;
+  color: #fff;
+}
+.followActions button:enabled:hover {
+  box-shadow: inset 0 0 0 1px #7e6bd1;
+}
+.followBadge {
+  margin-left: auto;
+  padding: 2px 5px;
+  color: #145f4a;
+  background: #ceefe4;
+  font-size: 11px;
+  border-radius: 4px;
+}
+.followBadge.lost {
+  color: #893805;
+  background: #ffe6d2;
+}
+@media (max-width: 610px) {
+  #followPanel {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 11px 13px;
+  }
+  #followPanel > svg {
+    align-self: flex-start;
+  }
+  .followDetails {
+    flex-basis: calc(100% - 36px);
+  }
+  .followActions:has(button:not([hidden])) {
+    width: 100%;
+  }
+  .followActions button {
+    flex: 1;
+  }
+  #streamSetup .row:last-child {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #streamSetup .row:last-child button {
+    flex: auto;
+  }
+}

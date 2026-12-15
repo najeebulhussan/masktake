@@ -43,6 +43,8 @@ function syncTools() {
   const mask = masks[selected];
   const locked = !!mask?.locked;
   $('tools').hidden = !mask;
+  $('lockMask').disabled = !!mask?.follow;
+  $('lockMask').title = mask?.follow ? 'Make fixed before locking this mask' : '';
   $('coords').hidden = !mask || $('adjust').getAttribute('aria-expanded') !== 'true';
   $('lockMask').replaceChildren(icon(locked ? 'unlock' : 'lock'), locked ? 'Unlock' : 'Lock');
   $('lockMask').setAttribute('aria-pressed', locked);
@@ -96,6 +98,7 @@ $('duplicate').onclick = () => {
     masks[selected].name.slice(0, 30) + ' copy ' + ++serial,
   );
   delete copy.demoPlate;
+  delete copy.follow;
   masks.push(copy);
   selected = masks.length - 1;
   refresh();
@@ -191,6 +194,7 @@ const sampleLinks = {
 };
 function startStudio() {
   // The fragment is a fixed sample selector. It is never interpreted as input.
+  if (location.hash === '#follow') return followRehearsal();
   if (location.hash === '#stream') return streamRehearsal();
   if (location.hash === '#batch') return startBatchDemo();
   if (location.hash === '#batch-import') {
