@@ -1,25 +1,29 @@
-// One job per isolated worker. The model and engine are packaged at build time.
-// No pixel data, recognized strings or log messages are sent to the network.
+// One worker per scan. Keep the engine warm between sequential video frames.
+// The editor terminates this worker on completion, error or cancellation.
+let engine, reader;
+async function initReader() {
+  const compressed = Uint8Array.from(atob(englishModel), (ch) => ch.charCodeAt(0));
+  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const model = new Uint8Array(await new Response(stream).arrayBuffer());
+  engine = await TesseractCore({ print: () => {}, printErr: () => {} });
+  engine.FS.writeFile('/eng.traineddata', model);
+  reader = new engine.TessBaseAPI();
+  if (reader.Init('/', 'eng', 1) !== 0) throw Error();
+  reader.SetPageSegMode(11); // Sparse text, including isolated fields.
+}
 self.onmessage = async ({ data: { png, width, height } }) => {
   try {
-    const compressed = Uint8Array.from(atob(englishModel), (ch) => ch.charCodeAt(0));
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const model = new Uint8Array(await new Response(stream).arrayBuffer());
-    const core = await TesseractCore({ print: () => {}, printErr: () => {} });
-    core.FS.writeFile('/eng.traineddata', model);
-    core.FS.writeFile('/input', new Uint8Array(png));
-    const api = new core.TessBaseAPI();
-    if (api.Init('/', 'eng', 1) !== 0) throw Error();
-    api.SetPageSegMode(11); // Sparse text, including isolated fields in screenshots.
-    if (api.SetImageFile() !== 0) throw Error();
-    api.SetSourceResolution(150);
-    if (api.Recognize(null) !== 0) throw Error();
-    const result = detectedBoxes(api.GetTSVText(0), width, height, privateSpans);
-    api.End();
-    core.destroy(api);
+    if (!reader) await initReader();
+    engine.FS.writeFile('/input', new Uint8Array(png));
+    if (reader.SetImageFile() !== 0) throw Error();
+    engine.FS.unlink('/input');
+    reader.SetSourceResolution(150);
+    if (reader.Recognize(null) !== 0) throw Error();
+    const result = detectedBoxes(reader.GetTSVText(0), width, height, privateSpans);
+    reader.Clear();
     self.postMessage(result);
   } catch {
     self.postMessage({ error: true });
+    self.close();
   }
-  self.close();
 };

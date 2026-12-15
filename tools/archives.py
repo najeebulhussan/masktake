@@ -32,7 +32,7 @@ def png(name, width, height):
         raise ValueError(f'Wrong dimensions: {name}')
 
 
-for shot in ['01-editor', '02-screenshot', '03-tracking', '04-moving-car', '05-batch']:
+for shot in ['01-editor', '02-screenshot', '03-tracking', '04-moving-car', '05-batch', '06-video-scan']:
     png(f'{shot}.png', 1280, 800)
 png('promo-440x280.png', 440, 280)
 png('promo-1400x560.png', 1400, 560)

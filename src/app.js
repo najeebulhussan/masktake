@@ -113,6 +113,7 @@ function render() {
   outline();
 }
 function outline() {
+  reviewFocus();
   const m = posed(masks[selected], time),
     s = $('selection');
   s.hidden = !m || playing || !!live?.movie || comparing;
@@ -244,6 +245,8 @@ function trim(side, n) {
   const gap = Math.min(src.duration, 0.1);
   if (side === 'left') from = clamp(n, 0, to - gap);
   else to = clamp(n, from + gap, src.duration);
+  clearVideoReport();
+  syncScanPlan();
   seek(side === 'left' ? from : to);
   filmstrip();
 }
@@ -264,8 +267,10 @@ for (const id of ['left', 'right']) {
   };
 }
 $('resetTrim').onclick = () => {
+  if (from !== 0 || to !== src.duration) clearVideoReport();
   from = 0;
   to = src.duration;
+  syncScanPlan();
   updateClock();
   filmstrip();
 };
@@ -424,6 +429,7 @@ function refresh() {
     $('layers').append(row);
   });
   pick(selected);
+  syncVideoReview();
   render();
   filmstrip();
 }
@@ -653,6 +659,7 @@ function setSource(next) {
   clearTimeout(toastTimer);
   $('toast').hidden = true;
   $('toast').textContent = '';
+  clearVideoReport();
   src = next;
   if (!next.batchItem) batch = null;
   thumbnails = [];
@@ -685,6 +692,8 @@ function setSource(next) {
     button.setAttribute('aria-pressed', button.id === src.demo + 'Demo');
   $('scan').hidden = !!src.duration || !!live || !hasOCR;
   $('scan').disabled = false;
+  $('videoTools').hidden = !src.duration || !!live || !hasOCR;
+  syncScanPlan();
   $('transport').hidden = !src.duration;
   $('scrub').max = src.duration;
   $('ticks').replaceChildren();
@@ -905,17 +914,19 @@ function syncLive() {
   $('discard').hidden = recording;
   $('timer').textContent = 'Live preview';
   $('hint').textContent =
-    src.demo === 'car'
-      ? 'Compare the plate with Original or try Re-track.'
-      : src.demo === 'motion'
-        ? 'Track the badge from the start, then play the clip.'
-        : !$('scan').hidden
-          ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
-          : recording
-            ? 'Masks are locked until recording stops.'
-            : active
-              ? 'Cover private areas before starting. Keep the window layout fixed.'
-              : 'Drag on the preview to cover private details.';
+    src.demo === 'scan' && hasOCR
+      ? 'Choose Scan video, then click a timestamp to inspect the frame.'
+      : src.demo === 'car'
+        ? 'Compare the plate with Original or try Re-track.'
+        : src.demo === 'motion'
+          ? 'Track the badge from the start, then play the clip.'
+          : !$('scan').hidden
+            ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
+            : recording
+              ? 'Masks are locked until recording stops.'
+              : active
+                ? 'Cover private areas before starting. Keep the window layout fixed.'
+                : 'Drag on the preview to cover private details.';
   for (const id of ['add', 'styles', 'layers', 'power', 'tools', 'coords', 'solidify'])
     $(id).inert = recording;
   $('add').disabled = recording;
@@ -1285,6 +1296,9 @@ $('export').onclick = async () => {
         'Check the ' +
         (format === 'png' ? 'image' : 'entire clip') +
         ' before sharing. ' +
+        (videoReport?.groups.some((group) => group.hits.some((hit) => !hitCovered(hit)))
+          ? 'Some scan findings are still uncovered. '
+          : '') +
         (masks.some(cosmetic) || src.softBaked
           ? 'Blur and mosaic can leave details recognizable. Use opaque masks for sensitive information.'
           : !masks.length && !src.sealed

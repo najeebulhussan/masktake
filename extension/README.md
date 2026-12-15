@@ -10,6 +10,10 @@ This optional Manifest V3 extension opens the offline editor and adds temporary 
 4. Check the result, scroll and verify it again before you capture. Select **Open Masktake editor** to open the recorder. Choose the original tab as your source.
 5. Click **Remove page masks** on the original tab or reload that page to remove its covers. To uninstall, use **Remove** in the extensions manager.
 
+## Scan a video
+
+Open the Masktake editor and choose **Video scan** to try a fictional dispatch recording. **Scan video** uses local English OCR to check up to 24 evenly spaced frames of your trim. Select a timestamp to inspect a finding. Use **+** for a single fixed Ink layer or **Cover all** for all remaining locations. This works with imported clips and finished recordings. Review the entire output because sampling can miss brief details. The feature uses the current extension permissions.
+
 ## Batch screenshots
 
 Choose **Batch screenshots** to open a local image picker in the extension editor. Try the three sample tickets or choose a set of up to 20 images. Click **Scan all**, inspect each image and approve it. Use **Download ZIP** to save numbered, flattened PNGs. The shortcut opens only the editor and never captures a tab. For sensitive data use Ink, Stripe or Paper and inspect every image.

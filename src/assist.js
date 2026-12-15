@@ -35,42 +35,54 @@ async function analyze(title, status, action) {
     refresh();
   }
 }
-function scanScreenshot(png, width, height, signal) {
+function openTextReader(signal) {
   const inline = $('ocrWorker');
   const url = inline
     ? URL.createObjectURL(new Blob([inline.textContent], { type: 'text/javascript' }))
     : 'recognize.js';
-  return new Promise((resolve, reject) => {
-    let worker, timer;
-    function finish(result) {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', cancel);
-      worker?.terminate();
+  let worker;
+  try {
+    worker = new Worker(url);
+  } catch {
+    if (inline) URL.revokeObjectURL(url);
+    throw Error('Cannot start local OCR. Draw masks manually.');
+  }
+  return {
+    close() {
+      worker.terminate();
       if (inline) URL.revokeObjectURL(url);
-      if (!result?.boxes)
-        reject(Error('Scan unavailable. Draw masks manually or try a smaller screenshot.'));
-      else resolve(result);
-    }
-    const cancel = () => finish(null);
-    if (signal.aborted) return cancel();
-    try {
-      signal.throwIfAborted();
-      worker = new Worker(url);
-      signal.addEventListener('abort', cancel, { once: true });
-      timer = setTimeout(cancel, 60000);
-      worker.onerror = cancel;
-      worker.onmessageerror = cancel;
-      worker.onmessage = (e) => finish(e.data);
-      worker.postMessage({ png, width, height }, [png]);
-    } catch {
-      cancel();
-    }
-  });
+    },
+    scan(png, width, height) {
+      return new Promise((resolve, reject) => {
+        let timer;
+        function finish(result) {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', cancel);
+          worker.onmessage = worker.onerror = worker.onmessageerror = null;
+          if (!result?.boxes)
+            reject(Error('Scan unavailable. Draw masks manually or try a smaller image.'));
+          else resolve(result);
+        }
+        const cancel = () => finish(null);
+        if (signal.aborted) return cancel();
+        signal.addEventListener('abort', cancel, { once: true });
+        timer = setTimeout(cancel, 60000);
+        worker.onerror = worker.onmessageerror = cancel;
+        worker.onmessage = (event) => finish(event.data);
+        try {
+          worker.postMessage({ png, width, height }, [png]);
+        } catch {
+          cancel();
+        }
+      });
+    },
+  };
 }
 const scanLabels = { email: 'Email', ip: 'IP address', number: 'Number' };
-async function findScreenshotBoxes(image, w, h, existing, signal) {
+async function findScreenshotBoxes(image, w, h, existing, signal, videoReader = null) {
   signal.throwIfAborted();
-  const scale = Math.min(2, 2400 / Math.max(w, h));
+  const maxEdge = videoReader ? 1440 : 2400;
+  const scale = Math.min(2, maxEdge / Math.max(w, h));
   const width = Math.max(1, Math.round(w * scale)),
     height = Math.max(1, Math.round(h * scale));
   const sheet = canvas(width, height);
@@ -81,7 +93,13 @@ async function findScreenshotBoxes(image, w, h, existing, signal) {
   const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
   if (!blob) throw Error('Cannot read this image.');
   signal.throwIfAborted();
-  const { boxes, partial } = await scanScreenshot(await blob.arrayBuffer(), width, height, signal);
+  const reader = videoReader || openTextReader(signal);
+  let boxes, partial;
+  try {
+    ({ boxes, partial } = await reader.scan(await blob.arrayBuffer(), width, height));
+  } finally {
+    if (!videoReader) reader.close();
+  }
   signal.throwIfAborted();
 
   const fresh = boxes.filter(

@@ -1,5 +1,15 @@
 # Changes
 
+## 0.6.0
+
+- Scan up to 24 frames of a trimmed video with the local English OCR engine. Try the six-second Dispatch demo with three fictional delivery updates.
+- Click timestamps to inspect email, IPv4 and long-number detections. Group nearby repeats, add one fixed Ink mask or cover all remaining locations in a single undoable step.
+- Recalculate coverage after edits, including keyframed motion. Show a reminder at export if findings remain uncovered. Blur and Mosaic never count as opaque coverage.
+- Reuse a temporary OCR worker within each video scan. Cancellation preserves previous results and masks. Extension permissions are unchanged.
+- Add offline checks for real WebM import, decoded export pixels, repeat detections, edit history and narrow screens.
+
+Sampling and OCR can miss sensitive details. Review the entire output before sharing.
+
 ## 0.5.0
 
 - Open up to 20 screenshots together, scan them locally and adjust masks per image. Try three fictional support tickets in the batch demo.

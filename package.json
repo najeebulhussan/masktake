@@ -1,6 +1,6 @@
 {
   "name": "masktake",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Mask private details before recording a bug report. One offline HTML file.",
   "type": "module",
   "private": true,

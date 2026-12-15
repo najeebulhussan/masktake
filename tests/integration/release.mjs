@@ -1,3 +1,4 @@
+import { verifyVideoScan } from './video-scan.mjs';
 import { verifyBatch } from './batch.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -142,6 +143,7 @@ try {
     );
   }
   await verifyBatch(page, shot);
+  await verifyVideoScan(page, shot);
   assert.deepEqual(failures, []);
   console.log('PASS imported video, responsive layout and offline execution');
   if (store) {

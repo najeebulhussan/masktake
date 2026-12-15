@@ -13,15 +13,18 @@ const js = bundle([
   'core',
   'archive',
   'motion',
+  'video-scan',
   'tracker',
   'privacy',
   'gif',
   'webm',
   'sample',
   'coast',
+  'dispatch',
   'app',
   'assist',
   'batch',
+  'review',
   'controls',
 ]);
 const template = read('shell.html').replace('/*styles*/', () => read('studio.css'));
