@@ -1,8 +1,8 @@
 # Masktake
 
-**Find private text in a recording, jump to the frame and cover it before sharing.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
+**Mask a live screen for OBS or video calls, or cover private details in recordings and screenshots.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
 
-[**Try video scan**](https://najeebulhussan.github.io/masktake/#scan) · [**Try batch review**](https://najeebulhussan.github.io/masktake/#batch) · [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
+[**Try live output**](https://najeebulhussan.github.io/masktake/#stream) · [**Try video scan**](https://najeebulhussan.github.io/masktake/#scan) · [**Try batch review**](https://najeebulhussan.github.io/masktake/#batch) · [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
 
 [**Download offline editor**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Download Chrome extension](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake-Chrome.zip) · [Installation](extension/README.md) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
@@ -16,12 +16,31 @@ The standalone editor runs without an account, server or installation. The six-s
 
 | Open a demo | Try this | What to check |
 | --- | --- | --- |
+| [Live output](https://najeebulhussan.github.io/masktake/#stream) | **Open output** → **Show feed** → **Esc** | Watch the separate window switch between the shield and the edited feed. Rehearsal uses fictional data. |
 | [Video scan](https://najeebulhussan.github.io/masktake/#scan) | Choose **Scan video**, click a timestamp, then **Blur all** | Check all three delivery updates, undo the covers and try masking one location with **+**. |
 | [Batch review](https://najeebulhussan.github.io/masktake/#batch) | Click **Scan all**, inspect each sample, approve the set and download the ZIP | The three tickets have different contact details. Check every field, including anything OCR missed. |
 | Moving car | Toggle **Original** and **Show edits**, then choose **Re-track** | Check the fictional plate at half speed. Change the blur strength or select **Use solid masks**. |
 | Screenshot | Select **Scan text** and then **Export PNG** | The three sample fields are blurred. Undo removes the suggested masks together. |
 | Moving badge | Select **Track forward** and press Play | The cover follows the badge. Seek and adjust points if needed. |
 | Terminal | Select **Export GIF** | The email and sample token are hidden in the downloaded animation. |
+
+## Live output for OBS and video calls
+
+[Rehearse with a fictional dispatch screen](https://najeebulhussan.github.io/masktake/#stream). Press **Open output**, allow the pop-up if asked, then choose **Show feed** in the editor. Watch the second window and press **Esc** in either Masktake window to hide it behind a standby screen. End the rehearsal before selecting a real source.
+
+[![Masktake live rehearsal with three blurred fields, the viewer monitor and Hide feed control](docs/live-output.png)](https://najeebulhussan.github.io/masktake/#stream)
+
+1. In desktop Chrome or Edge, choose **Stream → Choose source**. Pick the narrowest tab or window you can. The editor preview contains your source, including any areas you have yet to mask.
+2. Draw fixed masks. Blur is the default. For sensitive content use Ink, Paper or Stripe. Choose a canvas and a shield, then **Open output**. The new **Masktake Output** window starts with the shield on.
+3. In OBS, add a [Window Capture source](https://obsproject.com/kb/window-capture-sources) targeting **Masktake Output**. On Windows set **Window Match Priority** to **Window title must match**. Crop browser borders if needed. For a video call, share only that window. Keep the editor, source and desktop out of the broadcast.
+4. Check the shield in your broadcaster preview, then click **Show feed** in Masktake. Check the edited feed before starting your broadcast. Configure audio and start streaming in OBS. **Feed live** means the local output window is showing edited video. Masktake has no platform login, stream key or direct RTMP connection.
+5. Choose **Hide feed** or press **Esc** with either Masktake window focused before moving content or editing masks. The output switches to **Be right back** or black. The source continues in the editor. Recheck the masks and explicitly resume.
+6. Stop your broadcast or window share first, then select **End session**. Ending the Masktake session closes the viewer window and stops source capture. It cannot stop a separate broadcasting service.
+
+Output canvases support 1280 × 720, 1920 × 1080, vertical 720 × 1280 and the editor source size up to a 1920-pixel edge. The frame fits inside the canvas with black bars when proportions differ. The window size, device scale and broadcaster determine the actual captured resolution. Double-click the viewer for full screen. Exiting full screen activates the shield. Keep both windows open and test the result on your device. Minimizing windows or browser throttling can freeze video.
+
+> [!IMPORTANT]
+> Live output has no recording timer or saved replay. Masks stay fixed while the feed is visible. Scrolling, notifications or layout changes can reveal details. No automatic text scanning or tracking runs on live frames. The shield cannot recall frames already sent, hide the broadcaster’s other sources or mute its audio. Rehearse with fake data first.
 
 ## Scan a recording
 
@@ -102,6 +121,7 @@ The GIF option targets [GitHub's attachment limit](https://docs.github.com/en/ge
 
 | Action | Shortcut |
 | --- | --- |
+| Hide the feed in either Masktake window | Esc |
 | Play or pause with the preview focused | Space |
 | Move a selected mask | Arrow keys |
 | Resize from the lower-right corner | Shift + arrow keys |

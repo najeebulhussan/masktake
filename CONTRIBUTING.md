@@ -23,6 +23,7 @@ Edit the files in `src/`, then run `node build.mjs` and `npm test`. Commit the r
 | `src/dispatch.js` | Synthetic delivery scene rendered at the editor, thumbnail and output sizes |
 | `src/batch.js` | Per-image history, offline scanning, review and flattened export |
 | `src/archive.js` | ZIP32 writer with fixed names, CRC32 and stored PNG entries |
+| `src/output.js`, `src/presentation.js` | Shielded live output, rehearsal, frame sizing and elapsed time |
 | `src/app.js` | Editor, media import, live capture and output review |
 | `src/shell.html`, `src/studio.css` | Accessible controls and responsive layout |
 
@@ -65,7 +66,7 @@ python tools/archives.py
 
 The packaging script embeds Tesseract and the compressed English model in the standalone HTML, and creates a separate local worker inside the extension ZIP. The editor does not download assets at scan time. The packaged extension allows WebAssembly for that worker. Keep the OCR dependencies pinned and update the notices when changing them.
 
-The offline test runs in an isolated browser. It checks cancellation, OCR results, exported PNG pixels, motion keyframes, video OCR timestamps, coverage invalidation, decoded WebM pixels, reimport and narrow layouts. Store materials are generated from the common editor and the project’s branded artwork. No step submits anything to the Chrome Web Store.
+The offline test runs in an isolated browser. Live output tests check that the viewer opens shielded, stays hidden through edits and receives moving composited frames. A second video consumer checks the masked pixels. Source mute, resize, output closure and reopening are covered. The isolated desktop job also exercises a real selected test tab. Use fictional data and keep all tests off public streaming services. It checks cancellation, OCR results, exported PNG pixels, motion keyframes, video OCR timestamps, coverage invalidation, decoded WebM pixels, reimport and narrow layouts. Store materials are generated from the common editor and the project’s branded artwork. No step submits anything to the Chrome Web Store.
 
 The offline release test also scans three example tickets, verifies edit and approval state, inspects both ZIPs, decodes their PNGs, checks covered pixels and tests a failed import.
 

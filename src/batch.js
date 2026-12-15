@@ -68,7 +68,7 @@ function startBatchDemo() {
 function syncBatch() {
   const active = !!batch;
   $('queue').hidden = $('batchPanel').hidden = !active;
-  document.querySelector('.panel.export').hidden = active;
+  document.querySelector('.panel.export').hidden = active || !!live?.feed;
   $('repeatMask').hidden = !active || !masks[selected] || batch.items.length < 2;
   $('exampleText').textContent = active ? 'Close batch' : 'Reload demo';
   if (!active) {

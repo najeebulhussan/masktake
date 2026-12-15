@@ -1,3 +1,4 @@
+import { verifyLiveOutput } from './output.mjs';
 import { verifyVideoScan } from './video-scan.mjs';
 import { verifyBatch } from './batch.mjs';
 import assert from 'node:assert/strict';
@@ -151,6 +152,7 @@ try {
   }
   await verifyBatch(page, shot);
   await verifyVideoScan(page, shot);
+  await verifyLiveOutput(page, shot);
   assert.deepEqual(failures, []);
   console.log('PASS imported video, responsive layout and offline execution');
   if (store) {

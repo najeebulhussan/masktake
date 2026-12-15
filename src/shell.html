@@ -17,6 +17,7 @@
   <button id="log" title="Redact a text excerpt" aria-label="Redact text"><i data-icon="text"></i><span>Text</span></button>
   <button id="batchOpen" title="Batch screenshots" aria-label="Batch screenshots"><i data-icon="batch"></i><span>Batch</span></button>
   <button id="open"><i data-icon="folder"></i>Import<span class="desktop"> file</span></button>
+  <button id="stream" title="Live output for OBS and video calls" aria-label="Stream"><i data-icon="stream"></i><span>Stream</span></button>
   <button id="capture" class="dark"><i data-icon="record"></i>Record<span class="desktop"> screen</span></button>
   <input type="file" id="file" multiple accept="video/*,image/jpeg,image/png,image/webp" hidden>
 </nav></header>
@@ -40,6 +41,12 @@
     </div>
     <div id="batchTabs" role="group" aria-label="Choose an image"></div>
   </section>
+  <div id="streamBar" hidden>
+    <strong id="streamStatus" role="status">Standby</strong><span id="streamType"></span><span id="streamTime" title="Time since the first live frame, including shield time">00:00</span>
+    <span class="spacer"></span>
+    <button id="feedToggle" class="mini" disabled>Show feed</button>
+    <button id="stopOutput" class="mini" title="End output and stop sharing the source">End session</button>
+  </div>
   <div class="bar">
     <i data-icon="film"></i><strong id="name">deploy-preview.webm</strong>
     <span id="demoTag">Demo</span><span class="spacer"></span>
@@ -153,6 +160,17 @@
     <button id="zipBatch" class="dark" disabled><i data-icon="download"></i>Download ZIP</button>
     <p class="footnote">Flattened PNGs · Numbered filenames</p>
   </section>
+  <section class="panel" id="streamPanel" hidden aria-label="Live output">
+    <div class="row"><h2>Live output</h2><span class="spacer"></span><span id="monitorState">Preview</span></div>
+    <div id="monitor"><canvas id="program" width="1" height="1" aria-label="Viewer output"></canvas></div>
+    <div class="row" id="streamMeta"><span id="outputSize"></span><span class="spacer"></span><i data-icon="mute"></i>Video only</div>
+    <div class="row" id="outputOptions">
+      <label>Canvas<select id="profile"><option value="1280x720">720p</option><option value="1920x1080">1080p</option><option value="720x1280">Vertical</option><option value="native">Match source</option></select></label>
+      <label>Shield<select id="slate"><option value="pause">Be right back</option><option value="black">Black screen</option></select></label>
+    </div>
+    <button id="openOutput" class="primary">Open output</button>
+    <p class="hint" id="streamHelp"></p>
+  </section>
   <section class="panel export">
     <div class="row"><h2>Export</h2><span class="spacer"></span><span class="quiet" id="outSize"></span></div>
     <div class="switch" id="formats">
@@ -168,7 +186,19 @@
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.6.1</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i><span id="exampleText">Reload demo</span></button><span class="spacer"></span><span>Masktake v0.7.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<dialog id="streamSetup" aria-labelledby="streamTitle">
+  <div class="row"><i data-icon="stream"></i><h2 id="streamTitle">Live stream</h2></div>
+  <p>Choose a tab or window and add masks in private. The separate output starts behind a shield.</p>
+  <ol>
+    <li>Choose <b>Open output</b> to create the viewer window.</li>
+    <li>In OBS or a call, share only <b>Masktake Output</b>. Check the standby screen.</li>
+    <li>Choose <b>Show feed</b>. Press <b>Esc</b> in either Masktake window to hide the feed and edit masks.</li>
+  </ol>
+  <p class="hint">Video only. Start your broadcast and manage audio in OBS. Keep the window layout fixed and avoid sharing the desktop.</p>
+  <button class="primary" id="streamChoose"><i data-icon="output"></i>Choose source</button>
+  <div class="row"><button id="streamCancel">Cancel</button><button id="streamTry">Try live demo</button></div>
+</dialog>
 <dialog id="batchDialog" aria-labelledby="batchTitle">
   <div class="row"><i data-icon="batch"></i><h2 id="batchTitle">Batch screenshots</h2></div>
   <p>Find common private details, edit each image and save the reviewed set in one ZIP.</p>
@@ -198,6 +228,7 @@
   <p><b>1. Choose a source</b><br>Import a video or a still PNG, JPEG or WebP screenshot, paste an image or select <b>Record screen</b> in desktop Chrome or Edge. Choose the target window or tab, then return here.</p>
   <p><b>2. Cover what matters</b><br>Drag over private details. Move a mask or drag its corners to resize it. Double-click a mask name to rename it. Live masks are locked into the recording when you start.</p>
   <p><b>Choose an effect</b><br>New masks start with Blur. Choose a different style before drawing or scanning to apply it to new masks. Ink, Stripe and Paper paint opaque covers. Blur and Mosaic leave visual information behind. Use an opaque cover for secrets. Use Zoom for fine adjustments, Size to enter editor pixel coordinates, Duplicate to copy a path and Lock to prevent accidental changes.</p>
+  <p><b>Stream to OBS or a call</b><br>Click Stream to choose a screen source or rehearse with fictional data. Draw masks, then open the output. Choose only Masktake Output in your broadcaster. Show feed locks masks. Hide feed or press Esc in a Masktake window before editing. Stop the broadcast in OBS or leave the call before ending the output. The editor never handles stream keys or audio.</p>
   <p><b>Try the moving car</b><br>Use Original to see the fictional plate, then return to the edited view. Re-track runs the tracker from the beginning of the sample. The initial path is prepared. Original is available only for built-in examples.</p>
   <p><b>Scan a screenshot</b><br>Use <b>Scan text</b> in the full build to look for email addresses, IPv4 addresses and long numbers. Check each suggested mask. The English model can miss text. Draw additional masks as needed.</p>
   <p><b>Batch screenshots</b><br>Choose Batch, drop multiple images or try the three samples. Scan all in the full build, then inspect each image. Copy a selected mask to the same relative area on every image. Approve each image to unlock the ZIP. Changing a mask resets that image’s review. The ZIP contains numbered, flattened PNG files.</p>

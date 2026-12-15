@@ -55,7 +55,7 @@ function syncTools() {
   $('risk').textContent = src.softBaked
     ? 'This recording contains blur or mosaic. Cover sensitive areas with ink.'
     : 'Blur and mosaic can leave details recognizable.';
-  $('solidify').hidden = !soft || !!live?.movie;
+  $('solidify').hidden = !soft || streamLocked();
   $('solidify').disabled = !masks.some((m) => cosmetic(m) && !m.locked);
   $('solidify').title = 'Convert unlocked effects to opaque Ink';
   if (soft && $('solidify').disabled)
@@ -72,7 +72,7 @@ for (const axis of dimensions) {
   field.onfocus = pause;
   field.onchange = () => {
     const m = masks[selected];
-    if (!m || m.locked || live?.movie || busy || drag) return;
+    if (!m || m.locked || streamLocked() || busy || drag) return;
     const box = exactBox(posed(m, time), axis, field.value, view.width, view.height);
     remember();
     masks[selected] = reposition(m, box, time);
@@ -81,14 +81,14 @@ for (const axis of dimensions) {
   };
 }
 $('lockMask').onclick = () => {
-  if (!masks[selected] || live?.movie || busy || drag) return;
+  if (!masks[selected] || streamLocked() || busy || drag) return;
   pause();
   remember();
   masks[selected].locked = !masks[selected].locked;
   refresh();
 };
 $('duplicate').onclick = () => {
-  if (!masks[selected] || live?.movie || busy || drag) return;
+  if (!masks[selected] || streamLocked() || busy || drag) return;
   pause();
   remember();
   const copy = duplicateMask(
@@ -102,7 +102,7 @@ $('duplicate').onclick = () => {
   $('layers').scrollTop = $('layers').scrollHeight;
 };
 $('solidify').onclick = () => {
-  if (live?.movie || busy || drag) return;
+  if (streamLocked() || busy || drag) return;
   pause();
   remember();
   for (const m of masks) if (cosmetic(m) && !m.locked) m.style = 'ink';
@@ -112,7 +112,7 @@ $('solidify').onclick = () => {
 let strengthStart = null;
 $('strength').oninput = () => {
   const mask = masks[selected];
-  if (!cosmetic(mask) || mask.locked || live?.movie || busy || drag) return;
+  if (!cosmetic(mask) || mask.locked || streamLocked() || busy || drag) return;
   pause();
   stopComparing();
   if (!strengthStart || strengthStart.mask !== mask) strengthStart = { mask, before: snapshot() };
@@ -191,6 +191,7 @@ const sampleLinks = {
 };
 function startStudio() {
   // The fragment is a fixed sample selector. It is never interpreted as input.
+  if (location.hash === '#stream') return streamRehearsal();
   if (location.hash === '#batch') return startBatchDemo();
   if (location.hash === '#batch-import') {
     openCar(false);

@@ -28,7 +28,9 @@ Choose Batch screenshots to check up to 20 still images. Scan the set locally, a
 
 In the video editor, choose Scan video to check up to 24 frames of the trimmed selection on your device. Jump to a timestamp and add fixed Ink masks for individual locations or the whole set. Review every frame before sharing. Text may appear between samples.
 
-Try the six built-in examples without granting screen access. No account, cloud OCR or subscription is required.
+Use Stream to present a masked screen to OBS or a video call through a separate local output window. The window starts with a standby screen. Hide the feed before editing. Configure sound and publishing in your broadcaster. Shared content can change while your masks remain fixed.
+
+Try all seven built-in examples without granting screen access. No account, cloud OCR or subscription is required.
 
 Check the entire export before sharing. Use opaque masks for sensitive details. Blur and mosaic can leave information recognizable. Page covers affect appearance only. Original text can still be copied. Matches may be missed and moving covers can drift. Live recording masks stay in fixed positions. The extension skips form fields, embedded frames and browser settings pages.
 
@@ -44,7 +46,7 @@ https://najeebulhussan.github.io/masktake/privacy.txt
 ## Privacy and permissions for reviewer verification
 
 **Single purpose**
-Help users cover private details in screenshots and silent screen recordings before sharing them.
+Help users cover private details in screenshots, recordings and live screen presentations before sharing them.
 
 **activeTab**
 On a user action, access the active page to add or remove temporary visual covers. No ongoing access to all sites is requested.
@@ -66,13 +68,15 @@ The extension temporarily processes website text, images, pasted excerpts and se
 4. Choose Moving badge and Track forward. Press Play and check the position across the clip. No camera, microphone or screen access is needed to try these examples.
 5. Choose Batch screenshots in the popup, select Try 3 samples, then Scan all. Review all images and download the ZIP. Confirm it contains three numbered PNGs.
 6. Open Video scan and select Scan video. Jump to the check-in IP address, blur one location with + and choose Blur all. Verify the purple timestamps. Choose Use solid masks and verify the checkmarks.
-7. For the optional recorder, choose a test tab in the browser picker, draw a cover and click Start recording. Stop the recording before exporting.
+7. Choose Stream and Try live demo. Open output and verify the standby screen. Choose Show feed. Press Esc in the output window and verify the shield returns. End the session. No streaming account is required.
+8. For the optional recorder, choose a test tab in the browser picker, draw a cover and click Start recording. Stop the recording before exporting.
 
 ## Assets and final checks
 
 - **icon-128.png** is the product icon. Smaller icons are included inside the extension.
 - **01-editor.png**, **02-screenshot.png**, **03-tracking.png**, **04-moving-car.png** and **05-batch.png** are 1280 × 800 captures of the shared editor with fictional data.
 - **06-video-scan.png** is an alternative 1280 × 800 screenshot of the timestamp review. Swap it for a previous capture if you want to feature video scanning.
+- **07-live-output.png** is an alternative 1280 × 800 capture of the live rehearsal with fictional data.
 - **promo-440x280.png** is the small promotional tile. **promo-1400x560.png** is the optional marquee.
 - Confirm the publisher, public contact, distribution regions, privacy declarations and current listing rules in the developer dashboard. Verify the public policy link. The publisher must complete any required account checks and certifications.
 

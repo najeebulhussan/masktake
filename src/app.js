@@ -1,5 +1,8 @@
 const $ = (id) => document.getElementById(id);
 const icons = {
+  stream: 'M11 17a5 5 0 1 1 2 0M7 20a9 9 0 1 1 10 0M12 13v9M12 12h.01',
+  shield: 'M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6zM9 10v5M15 10v5',
+  output: 'M3 5h18v12H3zM12 17v4M8 21h8',
   batch: 'M3 5h14v12H3zM7 21h14V9M6 14l3-4 3 3 2-2 3 3M13 8h.1',
   check: 'M5 12l4 4L19 6',
   zoom: 'M16 9A7 7 0 1 1 2 9a7 7 0 1 1 14 0M14 14l7 7M9 6v6M6 9h6',
@@ -116,7 +119,7 @@ function outline() {
   reviewFocus();
   const m = posed(masks[selected], time),
     s = $('selection');
-  s.hidden = !m || playing || !!live?.movie || comparing;
+  s.hidden = !m || playing || streamLocked() || comparing;
   s.classList.toggle('locked', !!m?.locked);
   if (m && !$('coords').hidden) syncNumbers(m);
   if (m)
@@ -286,11 +289,11 @@ function remember(before = snapshot()) {
   syncHistory();
 }
 function syncHistory() {
-  $('undo').disabled = !history.length || !!live?.movie;
-  $('redo').disabled = !future.length || !!live?.movie;
+  $('undo').disabled = !history.length || streamLocked();
+  $('redo').disabled = !future.length || streamLocked();
 }
 function restore(stack, other) {
-  if (!stack.length || drag || live?.movie) return;
+  if (!stack.length || drag || streamLocked()) return;
   resetReview();
   other.push(snapshot());
   ({ masks, selected, style } = stack.pop());
@@ -380,14 +383,14 @@ function pick(i) {
   buttons('styles').forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === style));
 }
 function remove(i) {
-  if (!masks[i] || masks[i].locked || live?.movie) return;
+  if (!masks[i] || masks[i].locked || streamLocked()) return;
   remember();
   masks.splice(i, 1);
   selected = Math.min(i, masks.length - 1);
   refresh();
 }
 function rename(i) {
-  if (masks[i]?.locked || live?.movie) return;
+  if (masks[i]?.locked || streamLocked()) return;
   const name = prompt('Mask name', masks[i].name)?.trim().slice(0, 40);
   if (name) {
     remember();
@@ -435,7 +438,7 @@ function refresh() {
 }
 for (const b of buttons('styles'))
   b.onclick = () => {
-    if (masks[selected]?.locked || live?.movie) return;
+    if (masks[selected]?.locked || streamLocked()) return;
     const s = b.dataset.value;
     pause();
     if (masks[selected]) {
@@ -450,6 +453,7 @@ function newMask(box) {
   selected = masks.length - 1;
 }
 $('add').onclick = () => {
+  if (streamLocked()) return;
   pause();
   remember();
   newMask({ x: 0.34, y: 0.45, w: 0.32, h: 0.1 });
@@ -484,7 +488,7 @@ function hit(p) {
   return { i, cursor: i < 0 ? 'crosshair' : masks[i].locked ? 'not-allowed' : 'move' };
 }
 view.onpointerdown = (e) => {
-  if (drag || live?.movie || e.button !== 0 || busy) return;
+  if (drag || streamLocked() || e.button !== 0 || busy) return;
   pause();
   stopComparing();
   const p = point(e),
@@ -499,7 +503,7 @@ view.onpointerdown = (e) => {
   pick(i);
 };
 view.onpointermove = (e) => {
-  if (live?.movie) return;
+  if (streamLocked()) return;
   const p = point(e);
   if (!drag) {
     view.style.cursor = hit(p).cursor;
@@ -535,7 +539,7 @@ view.onpointercancel = () => {
   }
 };
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]') || busy || live?.movie || drag) return;
+  if (document.querySelector('dialog[open]') || busy || streamLocked() || drag) return;
   if (e.key === 'Escape') document.body.classList.remove('wide');
   if (e.target.matches('input,select')) return;
   if ((e.key === ',' || e.key === '.') && src.duration && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -906,10 +910,10 @@ $('useText').onclick = () => {
 };
 function syncLive() {
   const active = !!live,
-    recording = !!live?.movie;
-  for (const id of ['open', 'log', 'capture', 'example', 'export', 'batchOpen'])
+    recording = streamLocked();
+  for (const id of ['open', 'log', 'capture', 'example', 'export', 'batchOpen', 'stream'])
     $(id).disabled = active;
-  $('live').hidden = !active;
+  $('live').hidden = !active || !!live?.feed;
   $('start').textContent = recording ? 'Stop recording' : 'Start recording';
   $('discard').hidden = recording;
   $('timer').textContent = 'Live preview';
@@ -930,6 +934,7 @@ function syncLive() {
   for (const id of ['add', 'styles', 'layers', 'power', 'tools', 'coords', 'solidify'])
     $(id).inert = recording;
   $('add').disabled = recording;
+  syncOutput();
   syncTools();
   syncHistory();
   outline();
@@ -937,8 +942,9 @@ function syncLive() {
 function stopTracks(session) {
   clearTimeout(session.settle);
   session.pending = null;
-  session.stream.getTracks().forEach((t) => {
-    t.onended = null;
+  endOutput(session);
+  session.stream?.getTracks().forEach((t) => {
+    t.onended = t.onmute = null;
     t.stop();
   });
   session.reader?.cancel().catch(() => {});
@@ -952,8 +958,12 @@ async function finishLive(warning = '') {
   stopTracks(session);
   try {
     if (!session.movie || !session.wrote) {
-      if (session.raw) demo();
+      if (session.raw) {
+        if (session.feed) openCar(false);
+        else demo();
+      }
       if (warning) toast(warning);
+      else if (session.feed) toast('Output ended. Stop your broadcast separately in OBS.');
       return;
     }
     const duration = Math.min(60, Math.max(0.1, (performance.now() - session.begin) / 1000));
@@ -993,6 +1003,7 @@ async function readScreen(session) {
               session.raw = el;
               session.pending = null;
               setSource({ name: 'Screen capture', el, w, h, duration: 0 });
+              if (session.feed) initOutput(session);
               busy = false;
             }, 750);
           }
@@ -1010,13 +1021,16 @@ async function readScreen(session) {
               frame.displayWidth +
               ' × ' +
               frame.displayHeight +
-              '. Review the clip before sharing.',
+              (session.feed
+                ? '. Restart Stream and check your masks.'
+                : '. Review the clip before sharing.'),
           );
           return;
         }
         const raw = session.raw;
         raw.getContext('2d').drawImage(frame, 0, 0, raw.width, raw.height);
         render();
+        if (session.feed) sendOutputFrame(session);
         if (session.movie) {
           const s = (performance.now() - session.begin) / 1000;
           if (s >= 60) {
@@ -1037,9 +1051,10 @@ async function readScreen(session) {
     if (live === session) finishLive('Screen stream ended. ' + e.message);
   }
 }
-$('capture').onclick = async () => {
+$('capture').onclick = () => captureSource(false);
+async function captureSource(streaming) {
   if (
-    !hasVideo ||
+    (!streaming && !hasVideo) ||
     !navigator.mediaDevices?.getDisplayMedia ||
     typeof MediaStreamTrackProcessor === 'undefined'
   ) {
@@ -1061,7 +1076,14 @@ $('capture').onclick = async () => {
     });
     const track = stream.getVideoTracks()[0];
     const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
-    const session = (live = { stream, reader });
+    const session = (live = { stream, reader, feed: streaming ? newOutput() : null });
+    if (streaming)
+      track.onmute = () => {
+        if (live === session && session.raw) {
+          hideOutput(session.feed);
+          toast('Source interrupted. Check the preview before showing the feed again.');
+        }
+      };
     toast('Preparing screen preview…');
     track.onended = () => {
       if (live === session) finishLive();
@@ -1084,10 +1106,10 @@ $('capture').onclick = async () => {
         : 'Cannot capture here. Try desktop Chrome or Edge.',
     );
   }
-};
+}
 $('discard').onclick = () => finishLive();
 $('start').onclick = () => {
-  if (!live || drag || busy) return;
+  if (!live || live.feed || drag || busy) return;
   if (live.movie) {
     finishLive();
     return;
@@ -1123,7 +1145,8 @@ setInterval(() => {
   }
 }, 150);
 window.addEventListener('pagehide', () => {
-  if (live) stopTracks(live);
+  if (live?.feed) finishLive();
+  else if (live) stopTracks(live);
 });
 function selectFormat(f) {
   format = f;

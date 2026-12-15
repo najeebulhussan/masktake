@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { verifyOCR } from './verify.mjs';
+import { verifyScreenOutput } from './output.mjs';
 import { PNG } from 'pngjs';
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true');
@@ -251,6 +252,7 @@ async function run(scale, kind) {
         await main.goto(new URL('dist/Masktake.html', root).href);
         editor = main;
       }
+      await verifyScreenOutput(editor);
       await verifyRecording(editor, scale, kind);
       const suite = await context.newPage();
       suite.on('console', (m) => {
