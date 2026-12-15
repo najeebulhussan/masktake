@@ -35,6 +35,10 @@ const key = (keys) => execFileSync('xdotool', ['key', '--clearmodifiers', keys])
 async function popupAction(page) {
   await page.bringToFront();
   await delay(350);
+  console.log(
+    'Focused window',
+    execFileSync('xdotool', ['getwindowfocus', 'getwindowname'], { encoding: 'utf8' }).trim(),
+  );
   key('alt+shift+m');
   await delay(700);
   console.log(
@@ -54,6 +58,18 @@ async function coveredRatio(page) {
   console.log('Center color', [
     ...data.slice(Math.floor(data.length / 8) * 4, Math.floor(data.length / 8) * 4 + 3),
   ]);
+  if (!covered)
+    console.log(
+      'Highlight state',
+      await page.evaluate(() => ({
+        background: getComputedStyle(
+          document.querySelector('#address'),
+          '::highlight(masktake-local-cover)',
+        ).backgroundColor,
+        painted: CSS.highlights.has('masktake-local-cover'),
+        focus: document.hasFocus(),
+      })),
+    );
   return (covered * 4) / data.length;
 }
 async function expectCover(page, enabled, label) {
@@ -192,7 +208,10 @@ async function run(scale, kind) {
     const main = context.pages()[0];
     if (kind === 'tab') {
       await main.goto('chrome://extensions/shortcuts');
-      await main.getByText('Masktake', { exact: true }).first().waitFor({ timeout: 5000 });
+      await main
+        .getByText('Masktake', { exact: true })
+        .first()
+        .waitFor({ state: 'attached', timeout: 5000 });
       console.log(
         'PASS extension loaded',
         await main
