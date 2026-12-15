@@ -9,7 +9,11 @@ async function popup(url) {
     calls = [];
   const document = {
     getElementById(id) {
-      return (elements[id] ??= {});
+      return (elements[id] ??= {
+        focus() {
+          this.focused = true;
+        },
+      });
     },
   };
   const chrome = {
@@ -43,6 +47,7 @@ test('Popup starts inactive, injects on request and removes the same CSS', async
   const { elements, calls } = await popup('https://example.test/');
   assert.deepEqual(calls, []);
   assert.equal(elements.state.textContent, 'Off');
+  assert.equal(elements.start.focused, true);
   await elements.start.onclick();
   assert.equal(elements.state.textContent, '4 covered');
   assert.equal(elements.start.hidden, true);

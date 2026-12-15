@@ -1,0 +1,31 @@
+name: Browser integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare isolated desktop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool openbox
+          npm ci --prefix tests/integration --ignore-scripts --no-audit --no-fund
+          tests/integration/node_modules/.bin/playwright install chromium --no-shell
+          node tests/make-browser-test.mjs
+      - name: Exercise the installed extension, real media stream and exports
+        run: |
+          xvfb-run -a -s "-screen 0 1800x1250x24 -nolisten tcp" bash -ec '
+            openbox >/dev/null 2>&1 &
+            node tests/integration/desktop.mjs
+          '

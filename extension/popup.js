@@ -28,6 +28,7 @@ function update(status) {
       'Visual only. Check selection, forms and new content. The page still contains the original text.';
 }
 function unsupported() {
+  el('open').focus();
   el('state').textContent = 'Unavailable';
   el('state').className = '';
   el('notice').textContent =
@@ -64,5 +65,7 @@ el('stop').onclick = async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = tab.id;
   if (!/^https?:/.test(tab.url || '')) return unsupported();
-  update(await state(false));
+  const status = await state(false);
+  update(status);
+  el(status ? 'stop' : 'start').focus();
 })().catch(unsupported);
