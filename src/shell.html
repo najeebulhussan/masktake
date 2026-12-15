@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Mask private details in screen recordings and screenshots. Run OCR locally, track a moving mask and export silent WebM, GIF or PNG.">
 <title>Masktake — Private screen recorder</title>
 <style>/*styles*/</style>
 </head>
@@ -20,6 +21,12 @@
 </nav></header>
 <main>
 <section class="editor">
+  <div id="examples" class="row" role="group" aria-label="Sample projects">
+    <strong>Try a demo</strong>
+    <button id="terminalDemo" class="mini">Terminal</button>
+    <button id="imageDemo" class="mini">Screenshot</button>
+    <button id="motionDemo" class="mini">Moving badge</button>
+  </div>
   <div class="bar">
     <i data-icon="film"></i><strong id="name">deploy-preview.webm</strong>
     <span id="demoTag">Demo</span><span class="spacer"></span>
@@ -62,9 +69,11 @@
       <button id="add" class="mini" title="Add a mask in the center"><i data-icon="plus"></i>Add</button>
     </div>
     <p class="hint" id="hint">Drag on the preview to cover private details.</p>
+    <button id="scan" hidden><i data-icon="scan"></i>Scan text<span class="spacer"></span><small>Offline OCR</small></button>
     <div id="layers"></div>
     <div id="motion" hidden>
       <div class="row"><strong>Motion</strong><span class="spacer"></span>
+        <button class="mini" id="track" title="Follow this mask to the next keyframe or trim end">Track forward</button>
         <button class="mini" id="pin">Set keyframe</button>
       </div>
       <div class="row" id="keyTools" hidden>
@@ -97,7 +106,13 @@
   </section>
 </aside>
 </main>
-<footer><button class="plain" id="example"><i data-icon="refresh"></i>Reload demo</button><span class="spacer"></span><span>Masktake v0.2.0</span></footer>
+<footer><button class="plain" id="example"><i data-icon="refresh"></i>Reload demo</button><span class="spacer"></span><span>Masktake v0.3.0</span><a id="repoLink" href="https://github.com/najeebulhussan/masktake" rel="noreferrer" target="_blank"><i data-icon="github"></i>GitHub</a></footer>
+<dialog id="analysis">
+  <h2 id="analysisTitle">Checking the image</h2>
+  <progress id="analysisProgress" max="1"></progress>
+  <p id="analysisStatus" role="status"></p>
+  <button type="button" id="abortAnalysis">Cancel</button>
+</dialog>
 <dialog id="excerpt">
   <h2>Redact text</h2>
   <p>Paste a short log or message. Common emails, IPv4 addresses and long numbers are replaced locally before drawing the image.</p>
@@ -112,6 +127,8 @@
   <h2>Make a private clip</h2>
   <p><b>1. Choose a source</b><br>Import a video or a still PNG, JPEG or WebP screenshot, paste an image or select <b>Record screen</b> in desktop Chrome or Edge. Choose the target window or tab, then return here.</p>
   <p><b>2. Cover what matters</b><br>Drag over private details. Move a mask or drag its corners to resize it. Double-click a mask name to rename it. Live masks are locked into the recording when you start.</p>
+  <p><b>Scan a screenshot</b><br>Use <b>Scan text</b> in the full build to look for email addresses, IPv4 addresses and long numbers. Check each suggested mask. The English model can miss text. Draw additional masks as needed.</p>
+  <p><b>Follow a moving object</b><br>Place a mask around a distinct detail with a little extra space. Choose <b>Track forward</b> to create editable points up to the next keyframe or trim end, for up to 30 seconds. Inspect every frame. If tracking stops, reposition the mask manually.</p>
   <p><b>3. Check the whole clip</b><br>For a moving mask, select it and choose <b>Set keyframe</b>. Seek to a later time, then move or resize the mask. It travels in a straight line between keyframes. Add more points at changes in direction. Live masks remain fixed while recording. Drag the two trim handles or click the duration to reset. Review the output before sharing.</p>
   <p>Use Space to play, Delete to remove a selected mask, arrows to move it and Shift + arrows to resize it. Use Ctrl / ⌘ + Z to undo.</p>
   <p>Video is silent. Record up to 60 seconds. For GIFs, trim to 30 seconds or less. Your work stays in memory until you replace the clip or close this page.</p>

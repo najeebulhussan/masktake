@@ -116,6 +116,93 @@ function reposition(mask, box, time) {
   return mask.keys?.length ? putKey(mask, time, box) : { ...mask, ...boundsOf(box) };
 }
 
+// tracker.js
+// Match a fixed reference patch at integer offsets on a small luminance image.
+// Comparing every step to the seed makes gradual drift harder than updating the
+// template with each new frame. Fail on flat patches and ambiguous matches.
+function seedTracker(frame, width, height, rect) {
+  const x = Math.round(rect.x * width),
+    y = Math.round(rect.y * height);
+  const w = Math.min(width - x, Math.round(rect.w * width));
+  const h = Math.min(height - y, Math.round(rect.h * height));
+  if (w < 7 || h < 7 || frame.length !== width * height) return null;
+  const offsets = [],
+    values = [];
+  const strideX = Math.max(1, Math.ceil(w / 24));
+  const strideY = Math.max(1, Math.ceil(h / 20));
+  let sum = 0,
+    squared = 0;
+  for (let j = Math.floor(strideY / 2); j < h; j += strideY)
+    for (let i = Math.floor(strideX / 2); i < w; i += strideX) {
+      const index = j * width + i;
+      const value = frame[y * width + x + index];
+      offsets.push(index);
+      values.push(value);
+      sum += value;
+      squared += value * value;
+    }
+  const spread = Math.sqrt(Math.max(0, squared / values.length - (sum / values.length) ** 2));
+  if (spread < 10) return null;
+  return {
+    width,
+    height,
+    x,
+    y,
+    w,
+    h,
+    originX: x,
+    originY: y,
+    rect,
+    spread,
+    offsets: Int32Array.from(offsets),
+    values: Uint8Array.from(values),
+  };
+}
+
+function followPatch(seed, frame) {
+  const { width, height, w, h, offsets, values, spread, rect } = seed;
+  if (frame.length !== width * height) return null;
+  const radius = Math.min(38, Math.max(15, Math.round(Math.max(width, height) * 0.045)));
+  const x0 = Math.max(0, seed.x - radius),
+    y0 = Math.max(0, seed.y - radius);
+  const x1 = Math.min(width - w, seed.x + radius),
+    y1 = Math.min(height - h, seed.y + radius);
+  const scores = new Float32Array((x1 - x0 + 1) * (y1 - y0 + 1));
+  let best = Infinity,
+    bx = seed.x,
+    by = seed.y,
+    k = 0;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const index = y * width + x;
+      let sum = 0;
+      for (let i = 0; i < values.length; i++)
+        sum += Math.abs(frame[index + offsets[i]] - values[i]);
+      const score = (scores[k++] = sum / values.length);
+      if (score < best) {
+        best = score;
+        bx = x;
+        by = y;
+      }
+    }
+  if (best > Math.min(26, spread * 0.5)) return null;
+  // Ignore close neighbours of the winning peak when checking uniqueness.
+  k = 0;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const score = scores[k++];
+      if ((Math.abs(x - bx) > 3 || Math.abs(y - by) > 3) && score <= best * 1.13 + 1.1) return null;
+    }
+  seed.x = bx;
+  seed.y = by;
+  return {
+    x: Math.min(1 - rect.w, Math.max(0, rect.x + (bx - seed.originX) / width)),
+    y: Math.min(1 - rect.h, Math.max(0, rect.y + (by - seed.originY) / height)),
+    w: rect.w,
+    h: rect.h,
+  };
+}
+
 // privacy.js
 // Local patterns for short excerpts and individual text nodes. Return offsets
 // only. Raw matches are never needed by the extension's popup.
@@ -620,9 +707,89 @@ function sample(c, t) {
   c.restore();
 }
 
+// Two extra synthetic fixtures make the automation usable without importing a file.
+function exampleSheet() {
+  const sheet = document.createElement('canvas');
+  sheet.width = 1440;
+  sheet.height = 810;
+  const p = sheet.getContext('2d');
+  p.fillStyle = '#35345e';
+  p.fillRect(0, 0, 1440, 810);
+  p.fillStyle = '#f6f6fb';
+  p.beginPath();
+  p.roundRect(180, 85, 1080, 640, 26);
+  p.fill();
+  p.fillStyle = '#201f33';
+  p.font = 'bold 46px system-ui';
+  p.fillText('Support ticket', 247, 186);
+  p.fillStyle = '#deddf1';
+  p.beginPath();
+  p.roundRect(943, 136, 250, 64, 30);
+  p.fill();
+  p.fillStyle = '#49468d';
+  p.font = 'bold 26px system-ui';
+  p.fillText('SAMPLE DATA', 976, 177);
+  for (const [i, label] of ['Contact email', 'Client IP', 'Order number'].entries()) {
+    const y = 341 + 140 * i;
+    p.fillStyle = '#dddce6';
+    p.fillRect(248, y - 83, 942, 2);
+    p.fillStyle = '#635e78';
+    p.font = '30px system-ui';
+    p.fillText(label, 250, y);
+    p.fillStyle = '#141224';
+    p.font = '40px Arial, sans-serif';
+    p.fillText(['nina@example.test', '192.0.2.44', '1234567890123'][i], 630, y);
+  }
+  return sheet;
+}
+const badgeMask = {
+  x: 140 / 1440,
+  y: 350 / 810,
+  w: 348 / 1440,
+  h: 106 / 810,
+  style: 'stripe',
+  name: 'Moving badge',
+};
+function movingSample(c, t) {
+  const { width, height } = c.canvas;
+  c.save();
+  c.scale(width / 1440, height / 810);
+  const bg = c.createLinearGradient(0, 0, 1440, 810);
+  bg.addColorStop(0, '#20124c');
+  bg.addColorStop(1, '#4641a7');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, 1440, 810);
+  c.fillStyle = '#c4bffb';
+  c.font = 'bold 24px system-ui';
+  c.fillText('MOTION STUDY    /    01', 100, 113);
+  c.fillStyle = '#fff';
+  c.font = 'bold 51px system-ui';
+  c.fillText('Keep the badge covered.', 96, 199);
+  c.strokeStyle = '#ffffff42';
+  c.lineWidth = 2;
+  c.setLineDash([8, 14]);
+  c.beginPath();
+  c.moveTo(95, 403);
+  c.lineTo(1345, 403);
+  c.stroke();
+  const x = 155 + 800 * (0.5 - 0.5 * Math.cos((Math.PI * t) / 5));
+  c.fillStyle = '#cbfa66';
+  c.beginPath();
+  c.roundRect(x, 365, 318, 76, 14);
+  c.fill();
+  c.fillStyle = '#1a1f2a';
+  c.font = 'bold 32px monospace';
+  c.fillText('ID 0284-5921', x + 39, 415);
+  c.fillStyle = '#d6d3ff';
+  c.font = '30px system-ui';
+  c.fillText('Choose Track forward, then press Play to check the result.', 98, 682);
+  c.restore();
+}
+
 // app.js
 const $ = (id) => document.getElementById(id);
 const icons = {
+  scan: 'M3 8V4h5M16 4h5v4M21 16v4h-5M8 20H3v-4M3 12h18',
   text: 'M4 4h16v4M12 4v16M8 20h8M4 8V4',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 15v2',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
@@ -672,7 +839,7 @@ const view = $('view'),
   ctx = view.getContext('2d', { alpha: false });
 const strip = $('strip'),
   thumb = strip.getContext('2d');
-const progress = document.querySelector('progress');
+const progress = document.querySelector('#result progress');
 const hasVideo = typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 const buttons = (id) => Array.from($(id).querySelectorAll('button'));
 for (const item of $('rate').options) {
@@ -714,7 +881,7 @@ function activeMasks(at) {
   return masks.map((mask) => posed(mask, at));
 }
 function render() {
-  if (src.demo) sample(ctx, time);
+  if (src.scene) src.scene(ctx, time);
   else if (src.el) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, view.width, view.height);
@@ -757,9 +924,9 @@ function filmstrip() {
       th = view.height * ratio;
     const slot = (i * 12) / total;
     let tile = thumbnails[slot];
-    if (!tile && src.demo) {
+    if (!tile && src.scene) {
       tile = thumbnails[slot] = canvas(224, 126);
-      sample(tile.getContext('2d'), (i / total) * src.duration);
+      src.scene(tile.getContext('2d'), (i / total) * src.duration);
     }
     const box = canvas(Math.round(tw * 2), Math.round(th * 2)),
       c = box.getContext('2d');
@@ -903,8 +1070,10 @@ function updateKeys() {
     $('dots')._keys = null;
     return;
   }
+  $('track').disabled = to - time < 0.04;
   const keys = mask.keys || noKeys;
   const ms = milliseconds(time);
+  $('dots').classList.toggle('dense', keys.length > 24);
   $('pin').textContent = keys.some((k) => k.ms === ms) ? 'Remove keyframe' : 'Set keyframe';
   $('keyTools').hidden = $('keyHint').hidden = !keys.length;
   $('keyCount').textContent = keys.length + (keys.length === 1 ? ' point' : ' points');
@@ -1218,8 +1387,8 @@ function setSource(next) {
   drag = null;
   from = 0;
   to = src.duration;
-  time = src.demo ? 2.1 : 0;
-  masks = src.demo ? structuredClone(sampleMasks) : [];
+  time = src.demo === 'terminal' ? 2.1 : 0;
+  masks = structuredClone(src.initial || []);
   serial = masks.length;
   selected = masks.length ? 0 : -1;
   style = 'stripe';
@@ -1234,7 +1403,11 @@ function setSource(next) {
     ' × ' +
     src.h +
     (src.excerpt ? '  ·  Redacted text' : src.sealed ? '  ·  Baked-in masks' : '');
-  $('demoTag').hidden = !src.demo;
+  $('demoTag').hidden = $('examples').hidden = !src.demo;
+  for (const button of buttons('examples'))
+    button.setAttribute('aria-pressed', button.id === src.demo + 'Demo');
+  $('scan').hidden = !!src.duration || !!live || !hasOCR;
+  $('scan').disabled = false;
   $('transport').hidden = !src.duration;
   $('scrub').max = src.duration;
   $('ticks').replaceChildren();
@@ -1258,7 +1431,15 @@ new ResizeObserver(() => {
   if (src?.duration) filmstrip();
 }).observe(strip);
 function demo() {
-  setSource({ demo: true, name: 'deploy-preview.webm', w: 1440, h: 810, duration: 6 });
+  setSource({
+    demo: 'terminal',
+    scene: sample,
+    initial: sampleMasks,
+    name: 'deploy-preview.webm',
+    w: 1440,
+    h: 810,
+    duration: 6,
+  });
 }
 function replaceOK() {
   return (
@@ -1270,6 +1451,30 @@ function replaceOK() {
 }
 $('example').onclick = () => {
   if (replaceOK()) demo();
+};
+$('terminalDemo').onclick = $('example').onclick;
+$('motionDemo').onclick = () => {
+  if (replaceOK())
+    setSource({
+      demo: 'motion',
+      scene: movingSample,
+      initial: [badgeMask],
+      name: 'moving-badge.webm',
+      w: 1440,
+      h: 810,
+      duration: 5,
+    });
+};
+$('imageDemo').onclick = () => {
+  if (replaceOK())
+    setSource({
+      demo: 'image',
+      el: exampleSheet(),
+      name: 'support-ticket.png',
+      w: 1440,
+      h: 810,
+      duration: 0,
+    });
 };
 async function ingest(file, sealed = false) {
   if (!file || (!sealed && !replaceOK())) return;
@@ -1406,11 +1611,16 @@ function syncLive() {
   $('start').textContent = recording ? 'Stop recording' : 'Start recording';
   $('discard').hidden = recording;
   $('timer').textContent = 'Live preview';
-  $('hint').textContent = recording
-    ? 'Masks are locked until recording stops.'
-    : active
-      ? 'Cover private areas before starting. Keep the window layout fixed.'
-      : 'Drag on the preview to cover private details.';
+  $('hint').textContent =
+    src.demo === 'motion'
+      ? 'Track the badge from the start, then play the clip.'
+      : !$('scan').hidden
+        ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
+        : recording
+          ? 'Masks are locked until recording stops.'
+          : active
+            ? 'Cover private areas before starting. Keep the window layout fixed.'
+            : 'Drag on the preview to cover private details.';
   for (const id of ['add', 'styles', 'layers']) $(id).inert = recording;
   $('add').disabled = recording;
   syncHistory();
@@ -1613,7 +1823,7 @@ async function encode(task, edge, rate, limit) {
         throw new Error(
           'Frame dimensions changed. Split the source clip and check mask positions.',
         );
-      if (src.demo) sample(ctx, from + frame.time);
+      if (src.scene) src.scene(ctx, from + frame.time);
       else {
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, view.width, view.height);
@@ -1744,6 +1954,209 @@ $('export').onclick = async () => {
     job = null;
     if (task.cancelled) closeDialog();
   }
+};
+
+// assist.js
+// Only full release bundles include an OCR model. The small source build runs
+// the same tracker and editor without asking the network for missing files.
+const hasOCR = !!document.querySelector('#ocrWorker,meta[name="packaged-ocr"]');
+let analysis = null;
+function abortAnalysis() {
+  analysis?.abort();
+  $('analysisStatus').textContent = 'Stopping…';
+}
+$('abortAnalysis').onclick = abortAnalysis;
+$('analysis').oncancel = (event) => {
+  event.preventDefault();
+  abortAnalysis();
+};
+async function analyze(title, status, action) {
+  if (live || drag || busy || document.querySelector('dialog[open]')) return;
+  pause();
+  busy = true;
+  analysis = new AbortController();
+  const signal = analysis.signal;
+  $('analysisTitle').textContent = title;
+  $('analysisStatus').textContent = status;
+  $('analysisProgress').removeAttribute('value');
+  $('analysis').showModal();
+  try {
+    await breathe();
+    signal.throwIfAborted();
+    const report = await action(signal);
+    if (!signal.aborted) toast(report);
+  } catch (err) {
+    toast(signal.aborted ? 'Cancelled. Your masks are unchanged.' : err.message);
+  } finally {
+    analysis = null;
+    busy = false;
+    $('analysis').close();
+    refresh();
+  }
+}
+function scanScreenshot(png, width, height, signal) {
+  const inline = $('ocrWorker');
+  const url = inline
+    ? URL.createObjectURL(new Blob([inline.textContent], { type: 'text/javascript' }))
+    : 'recognize.js';
+  return new Promise((resolve, reject) => {
+    let worker, timer;
+    function finish(result) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      worker?.terminate();
+      if (inline) URL.revokeObjectURL(url);
+      if (!result?.boxes)
+        reject(Error('Scan unavailable. Draw masks manually or try a smaller screenshot.'));
+      else resolve(result);
+    }
+    const cancel = () => finish(null);
+    try {
+      signal.throwIfAborted();
+      worker = new Worker(url);
+      signal.addEventListener('abort', cancel, { once: true });
+      timer = setTimeout(cancel, 60000);
+      worker.onerror = cancel;
+      worker.onmessageerror = cancel;
+      worker.onmessage = (e) => finish(e.data);
+      worker.postMessage({ png, width, height }, [png]);
+    } catch {
+      cancel();
+    }
+  });
+}
+$('scan').onclick = () => {
+  if (!hasOCR || src.duration) return;
+  analyze(
+    'Scanning this screenshot',
+    'Looking for common patterns on this device. The English OCR model can miss text.',
+    async (signal) => {
+      const scale = Math.min(2, 2400 / Math.max(src.w, src.h));
+      const width = Math.max(1, Math.round(src.w * scale)),
+        height = Math.max(1, Math.round(src.h * scale));
+      const sheet = canvas(width, height);
+      const pen = sheet.getContext('2d');
+      pen.fillStyle = '#fff';
+      pen.fillRect(0, 0, width, height);
+      pen.drawImage(src.el, 0, 0, width, height);
+      const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
+      if (!blob) throw Error('Cannot read this image.');
+      const { boxes, partial } = await scanScreenshot(
+        await blob.arrayBuffer(),
+        width,
+        height,
+        signal,
+      );
+      signal.throwIfAborted();
+      const labels = { email: 'Email', ip: 'IP address', number: 'Number' };
+      const fresh = boxes.filter(
+        (b) =>
+          !masks.some(
+            (m) => m.x <= b.x && m.y <= b.y && m.x + m.w >= b.x + b.w && m.y + m.h >= b.y + b.h,
+          ),
+      );
+      if (fresh.length) {
+        remember();
+        const first = masks.length;
+        for (const { kind, ...box } of fresh) {
+          newMask(box);
+          masks[selected].name = labels[kind] + ' · ' + serial;
+        }
+        selected = first;
+      }
+      return (
+        (partial ? 'Scan limited to 100 matches. ' : '') +
+        (fresh.length
+          ? fresh.length + ' masks added.'
+          : boxes.length
+            ? 'Matches already covered.'
+            : 'No matches detected.') +
+        ' Check for missed text before sharing.'
+      );
+    },
+  );
+};
+
+function luminance(ctx) {
+  const { width, height } = ctx.canvas;
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const mono = new Uint8Array(width * height);
+  for (let i = 0, j = 0; i < mono.length; i++, j += 4)
+    mono[i] = (pixels[j] * 77 + pixels[j + 1] * 150 + pixels[j + 2] * 29) >> 8;
+  return mono;
+}
+async function trackMask(signal) {
+  const mask = masks[selected];
+  const begin = milliseconds(time);
+  const nextKey = mask.keys?.find((k) => k.ms > begin);
+  const end = Math.min(milliseconds(to), nextKey?.ms ?? Infinity, begin + 30000);
+  if (end - begin < 40) throw Error('Move earlier in the clip or choose a longer gap.');
+  const [width, height] = fit(src.w, src.h, 720);
+  const surface = canvas(width, height);
+  const pen = surface.getContext('2d', { willReadFrequently: true });
+  // Use a separate decoder so cancellation leaves the visible frame intact.
+  const copy = src.video ? player() : null;
+  async function read(ms) {
+    signal.throwIfAborted();
+    if (copy) {
+      await frameAt(copy, ms / 1000);
+      if (copy.videoWidth !== src.w || copy.videoHeight !== src.h)
+        throw Error('Frame size changed. Use manual keyframes.');
+      pen.drawImage(copy, 0, 0, width, height);
+    } else src.scene(pen, ms / 1000);
+    return luminance(pen);
+  }
+  try {
+    if (copy) await ready(copy, 'loadeddata', () => (copy.src = src.url));
+    const initial = boundsOf(posed(mask, time));
+    const seed = seedTracker(await read(begin), width, height, initial);
+    if (!seed) throw Error('Select a larger area with distinct edges or use manual keyframes.');
+    const points = [{ ms: begin, ...initial }];
+    const steps = Math.ceil(((end - begin) * 12) / 1000);
+    let lost = false;
+    for (let i = 1; i <= steps; i++) {
+      const ms = Math.round(begin + ((end - begin) * i) / steps);
+      if (ms === nextKey?.ms) break;
+      const box = followPatch(seed, await read(ms));
+      if (!box) {
+        lost = true;
+        break;
+      }
+      points.push({ ms, ...box });
+      $('analysisProgress').value = i / steps;
+      if (i % 3 === 0) await breathe();
+    }
+    signal.throwIfAborted();
+    if (points.length < 2)
+      throw Error('No reliable match. Try a distinct object with some padding.');
+    const rest = (mask.keys || []).filter((k) => k.ms !== begin);
+    remember();
+    masks[selected] = { ...mask, keys: [...rest, ...points].sort((a, b) => a.ms - b.ms) };
+    const last = points.at(-1).ms / 1000;
+    if (lost || (end < milliseconds(to) && end !== nextKey?.ms)) {
+      seek(last);
+      return (
+        (lost ? 'Lost the target' : 'Reached the 30-second limit') +
+        ' at ' +
+        clock(last) +
+        '. Correct the path here and check the remaining clip.'
+      );
+    }
+    return 'Added ' + points.length + ' points. Play the clip and correct any missed frames.';
+  } finally {
+    if (copy) {
+      copy.removeAttribute('src');
+      copy.load();
+    }
+  }
+}
+$('track').onclick = () => {
+  if (masks[selected] && src.duration)
+    analyze(
+      'Tracking forward',
+      'Following the selected area up to the next keyframe, trim end or 30 seconds.',
+      trackMask,
+    );
 };
 demo();
 })();

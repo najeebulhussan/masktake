@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Masktake",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cover common private text in your current tab and open the offline Masktake recorder.",
   "permissions": [
     "activeTab",
     "scripting"
   ],
   "action": {
-    "default_title": "Masktake — privacy masks",
+    "default_title": "Masktake \u2014 privacy masks",
     "default_popup": "popup.html"
   },
   "content_security_policy": {

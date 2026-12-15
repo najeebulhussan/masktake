@@ -9,7 +9,17 @@ const bundle = (names) =>
   names
     .map((name) => '// ' + name + '.js\n' + read(name + '.js').replace(/^export /gm, ''))
     .join('\n\n');
-const js = bundle(['core', 'motion', 'privacy', 'gif', 'webm', 'sample', 'app']);
+const js = bundle([
+  'core',
+  'motion',
+  'tracker',
+  'privacy',
+  'gif',
+  'webm',
+  'sample',
+  'app',
+  'assist',
+]);
 const template = read('shell.html').replace('/*styles*/', () => read('studio.css'));
 const html = template.replace('/*javascript*/', () => js);
 write('Masktake.html', html);

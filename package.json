@@ -1,6 +1,6 @@
 {
   "name": "masktake",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Mask private details before recording a bug report. One offline HTML file.",
   "type": "module",
   "private": true,
@@ -8,7 +8,10 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node build.mjs && node --test tests/*.test.mjs && git diff --exit-code -- Masktake.html extension"
+    "check": "node build.mjs && node --test tests/*.test.mjs && git diff --exit-code -- Masktake.html extension",
+    "package": "node build.mjs && node tools/pack.mjs"
   },
-  "engines": {"node": ">=20"}
+  "engines": {
+    "node": ">=20"
+  }
 }

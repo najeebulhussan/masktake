@@ -1,5 +1,14 @@
 # Changes
 
+## 0.3.0
+
+- Scan still images with a bundled English Tesseract model. Common emails, IPv4 addresses and long numbers become editable, padded masks. Undo the entire scan in one step.
+- Track a selected image patch for up to 30 seconds at a time. The tracker stops on ambiguous matches and produces editable keyframes.
+- Try a sample screenshot and a moving badge alongside the terminal demo. The hosted demo and full offline downloads include OCR.
+- Added Windows and Linux offline checks, a packaged extension with icons and a Chrome Web Store preparation kit. Distribution remains on GitHub.
+
+Verify every export manually. OCR can miss text and the tracker can drift. Recording-time masks remain fixed.
+
 ## 0.2.0
 
 - Move or resize a mask at different times in a clip. Keyframes follow the source timeline through trim changes, GIF and WebM exports, and PNG snapshots.

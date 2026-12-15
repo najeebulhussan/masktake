@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const icons = {
+  scan: 'M3 8V4h5M16 4h5v4M21 16v4h-5M8 20H3v-4M3 12h18',
   text: 'M4 4h16v4M12 4v16M8 20h8M4 8V4',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 15v2',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
@@ -49,7 +50,7 @@ const view = $('view'),
   ctx = view.getContext('2d', { alpha: false });
 const strip = $('strip'),
   thumb = strip.getContext('2d');
-const progress = document.querySelector('progress');
+const progress = document.querySelector('#result progress');
 const hasVideo = typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 const buttons = (id) => Array.from($(id).querySelectorAll('button'));
 for (const item of $('rate').options) {
@@ -91,7 +92,7 @@ function activeMasks(at) {
   return masks.map((mask) => posed(mask, at));
 }
 function render() {
-  if (src.demo) sample(ctx, time);
+  if (src.scene) src.scene(ctx, time);
   else if (src.el) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, view.width, view.height);
@@ -134,9 +135,9 @@ function filmstrip() {
       th = view.height * ratio;
     const slot = (i * 12) / total;
     let tile = thumbnails[slot];
-    if (!tile && src.demo) {
+    if (!tile && src.scene) {
       tile = thumbnails[slot] = canvas(224, 126);
-      sample(tile.getContext('2d'), (i / total) * src.duration);
+      src.scene(tile.getContext('2d'), (i / total) * src.duration);
     }
     const box = canvas(Math.round(tw * 2), Math.round(th * 2)),
       c = box.getContext('2d');
@@ -280,8 +281,10 @@ function updateKeys() {
     $('dots')._keys = null;
     return;
   }
+  $('track').disabled = to - time < 0.04;
   const keys = mask.keys || noKeys;
   const ms = milliseconds(time);
+  $('dots').classList.toggle('dense', keys.length > 24);
   $('pin').textContent = keys.some((k) => k.ms === ms) ? 'Remove keyframe' : 'Set keyframe';
   $('keyTools').hidden = $('keyHint').hidden = !keys.length;
   $('keyCount').textContent = keys.length + (keys.length === 1 ? ' point' : ' points');
@@ -595,8 +598,8 @@ function setSource(next) {
   drag = null;
   from = 0;
   to = src.duration;
-  time = src.demo ? 2.1 : 0;
-  masks = src.demo ? structuredClone(sampleMasks) : [];
+  time = src.demo === 'terminal' ? 2.1 : 0;
+  masks = structuredClone(src.initial || []);
   serial = masks.length;
   selected = masks.length ? 0 : -1;
   style = 'stripe';
@@ -611,7 +614,11 @@ function setSource(next) {
     ' × ' +
     src.h +
     (src.excerpt ? '  ·  Redacted text' : src.sealed ? '  ·  Baked-in masks' : '');
-  $('demoTag').hidden = !src.demo;
+  $('demoTag').hidden = $('examples').hidden = !src.demo;
+  for (const button of buttons('examples'))
+    button.setAttribute('aria-pressed', button.id === src.demo + 'Demo');
+  $('scan').hidden = !!src.duration || !!live || !hasOCR;
+  $('scan').disabled = false;
   $('transport').hidden = !src.duration;
   $('scrub').max = src.duration;
   $('ticks').replaceChildren();
@@ -635,7 +642,15 @@ new ResizeObserver(() => {
   if (src?.duration) filmstrip();
 }).observe(strip);
 function demo() {
-  setSource({ demo: true, name: 'deploy-preview.webm', w: 1440, h: 810, duration: 6 });
+  setSource({
+    demo: 'terminal',
+    scene: sample,
+    initial: sampleMasks,
+    name: 'deploy-preview.webm',
+    w: 1440,
+    h: 810,
+    duration: 6,
+  });
 }
 function replaceOK() {
   return (
@@ -647,6 +662,30 @@ function replaceOK() {
 }
 $('example').onclick = () => {
   if (replaceOK()) demo();
+};
+$('terminalDemo').onclick = $('example').onclick;
+$('motionDemo').onclick = () => {
+  if (replaceOK())
+    setSource({
+      demo: 'motion',
+      scene: movingSample,
+      initial: [badgeMask],
+      name: 'moving-badge.webm',
+      w: 1440,
+      h: 810,
+      duration: 5,
+    });
+};
+$('imageDemo').onclick = () => {
+  if (replaceOK())
+    setSource({
+      demo: 'image',
+      el: exampleSheet(),
+      name: 'support-ticket.png',
+      w: 1440,
+      h: 810,
+      duration: 0,
+    });
 };
 async function ingest(file, sealed = false) {
   if (!file || (!sealed && !replaceOK())) return;
@@ -783,11 +822,16 @@ function syncLive() {
   $('start').textContent = recording ? 'Stop recording' : 'Start recording';
   $('discard').hidden = recording;
   $('timer').textContent = 'Live preview';
-  $('hint').textContent = recording
-    ? 'Masks are locked until recording stops.'
-    : active
-      ? 'Cover private areas before starting. Keep the window layout fixed.'
-      : 'Drag on the preview to cover private details.';
+  $('hint').textContent =
+    src.demo === 'motion'
+      ? 'Track the badge from the start, then play the clip.'
+      : !$('scan').hidden
+        ? 'Look for emails, IPv4 addresses and long numbers. Check for missed text.'
+        : recording
+          ? 'Masks are locked until recording stops.'
+          : active
+            ? 'Cover private areas before starting. Keep the window layout fixed.'
+            : 'Drag on the preview to cover private details.';
   for (const id of ['add', 'styles', 'layers']) $(id).inert = recording;
   $('add').disabled = recording;
   syncHistory();
@@ -990,7 +1034,7 @@ async function encode(task, edge, rate, limit) {
         throw new Error(
           'Frame dimensions changed. Split the source clip and check mask positions.',
         );
-      if (src.demo) sample(ctx, from + frame.time);
+      if (src.scene) src.scene(ctx, from + frame.time);
       else {
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, view.width, view.height);
@@ -1122,4 +1166,3 @@ $('export').onclick = async () => {
     if (task.cancelled) closeDialog();
   }
 };
-demo();

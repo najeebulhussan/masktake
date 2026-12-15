@@ -1,0 +1,9 @@
+{
+  "name": "masktake-offline-ocr",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js-core": "7.0.0"
+  }
+}
