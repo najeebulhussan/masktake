@@ -32,6 +32,7 @@ try {
   };
   if (store) mkdirSync(dir, { recursive: true });
   await page.goto(new URL('dist/Masktake.html', root).href);
+  await click('terminalDemo');
   assert.equal(await page.locator('#layers .layer').count(), 2);
   await shot('01-editor');
   await click('imageDemo');
@@ -103,14 +104,13 @@ try {
   await click('save');
   const file = await (await download).path();
   await click('close');
-  await page
-    .locator('#file')
-    .setInputFiles({
-      name: 'sample.webm',
-      mimeType: 'video/webm',
-      buffer: (await import('node:fs')).readFileSync(file),
-    });
+  await page.locator('#file').setInputFiles({
+    name: 'sample.webm',
+    mimeType: 'video/webm',
+    buffer: (await import('node:fs')).readFileSync(file),
+  });
   await page.getByText('sample.webm', { exact: true }).waitFor();
+  assert.ok(await page.locator('#compare').isHidden(), 'comparison disabled on imports');
   const box = await page.locator('#view').boundingBox();
   await page.mouse.move(box.x + (box.width * 140) / 1440, box.y + (box.height * 350) / 810);
   await page.mouse.down();

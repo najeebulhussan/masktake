@@ -1,24 +1,38 @@
 # Masktake
 
-**Cover private details before you share a screen recording or screenshot.** Scan a screenshot, track a moving detail or mask a tab while you record. Export a GIF, PNG or silent WebM. The offline editor runs in a single HTML file.
+**Mask moving details in a recording, cover text in a screenshot or blur a plate in a video.** Try the built-in examples without giving the editor screen access. The full editor runs offline in a single HTML file.
 
 [**Try the interactive demo**](https://najeebulhussan.github.io/masktake/) · [Latest release](https://github.com/najeebulhussan/masktake/releases/latest)
 
 [**Download offline editor**](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) · [Download Chrome extension](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake-Chrome.zip) · [Installation](extension/README.md) · [How it handles your data](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
-![A cursor draws a striped privacy mask across a fictional email in a terminal, then moves to Export GIF](docs/demo.gif)
+[![A blurred plate follows a moving orange car along a coastal road. Six-second GIF exported with Masktake.](https://najeebulhussan.github.io/masktake/moving-car.gif)](https://najeebulhussan.github.io/masktake/#car)
 
-The standalone editor runs without an account, server or installation. It opens with a six-second example. Try moving a mask, trimming the timeline and exporting the GIF before you give it screen access.
+[**Try the moving car**](https://najeebulhussan.github.io/masktake/#car) · [Scan a screenshot](https://najeebulhussan.github.io/masktake/#screenshot) · [Practice tracking](https://najeebulhussan.github.io/masktake/#badge) · [Terminal demo](https://najeebulhussan.github.io/masktake/#terminal)
+
+The standalone editor runs without an account, server or installation. The six-second car scene plays once unless reduced motion is enabled. It starts with a prepared mask path. Choose **Re-track** to recompute the path from the actual image frames.
 
 ## Try it in a minute
 
 | Open a demo | Try this | What to check |
 | --- | --- | --- |
+| Moving car | Toggle **Original** and **Show edits**, then choose **Re-track** | Check the fictional plate at half speed. Change the blur strength or select **Use solid masks**. |
 | Screenshot | Select **Scan text** and then **Export PNG** | The three sample fields are covered. Undo removes the suggested masks together. |
 | Moving badge | Select **Track forward** and press Play | The cover follows the badge. Seek and adjust points if needed. |
 | Terminal | Select **Export GIF** | The email and sample token are hidden in the downloaded animation. |
 
-### New in 0.3.0
+### New in 0.4.0
+
+**Five styles.** Draw a mask and choose Ink, Stripe, Paper, Blur or Mosaic. Set the intensity of Blur and Mosaic independently for each layer. The effects are rendered into PNG, GIF and WebM files. They also work on fixed masks in live recordings.
+
+> [!WARNING]
+> Blur and Mosaic can leave information recognizable. For private text, credentials or identifying details, choose Ink, Stripe or Paper. **Use solid masks** converts unlocked cosmetic effects to Ink. Locked effects and pixels already baked into a recording are unaffected.
+
+**Precise editing.** Use **Size** to enter X, Y, width and height in editor pixels. Choose **Duplicate** to copy an entire motion path or **Lock** to prevent edits. Set preview zoom up to 400% and scroll to inspect details. Zoom and playback speed do not affect output dimensions or speed.
+
+**Faster review.** Step through the clip at the selected output frame rate, slow playback to ¼× or speed it up to 2×. After reviewing a PNG, use **Copy PNG** in supported browsers or save it to disk. Original comparison is available for the fictional samples only.
+
+### Detection and tracking
 
 **Offline screenshot OCR.** The release downloads and live demo include a local English Tesseract model. Paste or import a still image to scan for common emails, IPv4 addresses and long numbers. New masks appear as editable layers. Scans stop at 100 matches. The matcher can miss information, including names and credentials.
 
@@ -36,7 +50,7 @@ The standalone editor runs without an account, server or installation. It opens 
 
 1. Save [Masktake.html](https://github.com/najeebulhussan/masktake/releases/latest/download/Masktake.html) and open it in **desktop Chrome or Edge**.
 2. Click **Record screen**, choose a window or tab, then return to Masktake. The picker starts a local preview. Recording starts separately.
-3. Drag over each private area. Leave a margin around text. Pick ink, stripes or paper. All three paint an opaque base.
+3. Drag over each private area. Leave a margin around text. Pick ink, stripes or paper. These three styles paint an opaque base.
 4. Click **Start recording**, reproduce the bug, then click **Stop recording**. Live masks are baked into this clip. You can add more covers during review.
 5. Drag the timeline handles to trim. Choose an output, review it from beginning to end, then **Save file**.
 
@@ -63,12 +77,14 @@ The GIF option targets [GitHub's attachment limit](https://docs.github.com/en/ge
 | Move a selected mask | Arrow keys |
 | Resize from the lower-right corner | Shift + arrow keys |
 | Remove a selected mask | Delete or Backspace |
+| Duplicate the selected mask | Ctrl or ⌘ + D |
+| Step backward / forward | Comma / period |
 | Undo / redo mask edits | Ctrl or ⌘ + Z / Shift + Ctrl or ⌘ + Z |
 | Trim in 0.1-second steps | Focus a trim handle and press ← or → |
 
 ## How the recording works
 
-The browser gives the editor a video stream. Each frame is drawn onto a canvas, covered, then passed to the VP8 encoder. The raw screen stream is never passed to the encoder. A change in captured frame dimensions ends the take. The program requests no audio, makes no network requests and has no analytics. [Details and limitations](PRIVACY.md).
+The browser gives the editor a video stream. Each frame is drawn onto a canvas, composited with your chosen layers, then passed to the VP8 encoder. When a blur overlaps an opaque mask, the opaque mask is painted before sampling and again on top. The encoder reads the composited canvas. Uncovered regions remain visible. A change in captured frame dimensions ends the take. The program requests no audio, makes no network requests and has no analytics. [Details and limitations](PRIVACY.md).
 
 The GIF writer builds its palette from the first **covered** output frame and compresses changed rectangles with LZW. This works particularly well for editors and terminals. Camera footage and colorful scene changes can show banding.
 
@@ -95,7 +111,7 @@ Open `dist/Masktake.html` or load `dist/extension`. See [development instruction
 
 ## Where help would make a difference
 
-- Add keyboard-only placement for a new mask at an exact pixel coordinate.
+- Test the tracker against occlusion and quick direction changes with synthetic clips.
 - Test the screen picker with multiple displays and different display scaling.
 - Improve GIF color handling for light-to-dark transitions using only covered pixels.
 

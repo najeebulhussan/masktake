@@ -23,7 +23,7 @@ test('Outward rounding protects fractional edges, including downscales', () => {
   }
   assert.throws(() => pixels({ x: NaN }, 1280, 720));
 });
-test('Every style starts by painting an opaque rectangle', () => {
+test('Solid styles and unknown values start with an opaque rectangle', () => {
   for (const style of ['ink', 'paper', 'stripe', 'unknown']) {
     const ops = [];
     const ctx = new Proxy(

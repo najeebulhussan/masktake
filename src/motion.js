@@ -42,3 +42,31 @@ export function dropKey(mask, time) {
 export function reposition(mask, box, time) {
   return mask.keys?.length ? putKey(mask, time, box) : { ...mask, ...boundsOf(box) };
 }
+
+// Copies move as a unit. Keep the same offset for every keyframe and
+// preserve dimensions and timing even if an edge limits the shift.
+export function duplicateMask(mask, name) {
+  const copy = structuredClone(mask);
+  const points = [copy, ...(copy.keys || [])];
+  for (const [axis, size] of [
+    ['x', 'w'],
+    ['y', 'h'],
+  ]) {
+    const end = Math.min(...points.map((k) => 1 - k[axis] - k[size]));
+    const start = Math.min(...points.map((k) => k[axis]));
+    const delta = end >= 0.025 ? 0.025 : start >= 0.025 ? -0.025 : Math.max(0, end);
+    for (const k of points) k[axis] += delta;
+  }
+  return { ...copy, locked: false, name };
+}
+export function exactBox(box, axis, value, width, height) {
+  const next = boundsOf(box);
+  const int = Math.round(Number(value));
+  if (!Number.isFinite(int) || String(value).trim() === '') return next;
+  const len = axis === 'x' || axis === 'w' ? width : height;
+  const other = { x: 'w', y: 'h', w: 'x', h: 'y' }[axis];
+  if (!other) return next;
+  const min = axis === 'x' || axis === 'y' ? 0 : 1 / len;
+  next[axis] = Math.max(0, Math.min(1 - next[other], Math.max(min, int / len)));
+  return next;
+}

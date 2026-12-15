@@ -1,5 +1,5 @@
 export const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(n, max));
-export const types = ['ink', 'paper', 'stripe'];
+export const types = ['ink', 'paper', 'stripe', 'blur', 'mosaic'];
 export function fit(w, h, limit) {
   const s = Math.min(1, limit / Math.max(w, h));
   return [w, h].map((n) => Math.max(2, 2 * Math.round((n * s) / 2)));
@@ -23,7 +23,70 @@ export function pixels(m, W, H) {
   if (!(r > x && b > y)) throw new Error('Mask outside frame');
   return [x, y, r - x, b - y];
 }
+export const cosmetic = (m) => m?.style === 'blur' || m?.style === 'mosaic';
+
+// Approximate a Gaussian with three separable box passes on a reduced image.
+// Clamp at the mask edge so the filter never samples unrelated neighbours.
+export function smoothRGB(pixels, width, height) {
+  const temp = new Uint8ClampedArray(pixels.length);
+  function pass(src, dst, lines, length, step, stride) {
+    for (let line = 0; line < lines; line++) {
+      const start = line * stride;
+      for (let p = 0; p < length; p++) {
+        const at = start + p * step;
+        const left = start + Math.max(0, p - 1) * step;
+        const right = start + Math.min(length - 1, p + 1) * step;
+        for (let c = 0; c < 3; c++)
+          dst[at + c] = (src[left + c] + src[at + c] + src[right + c]) / 3;
+        dst[at + 3] = 255;
+      }
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    pass(pixels, temp, height, width, 4, 4 * width);
+    pass(temp, pixels, width, height, 4 * width, 4);
+  }
+}
+let filterSurface;
+function paintEffect(ctx, m) {
+  const { width: W, height: H } = ctx.canvas;
+  const [x, y, w, h] = pixels(m, W, H);
+  const block = Math.max(
+    2,
+    ((1.5 + clamp(m.strength ?? 48, 1, 100) * 0.14) * Math.max(W, H)) / 1440,
+  );
+  const scale = m.style === 'blur' ? block : block * 2.6;
+  const rw = Math.max(1, Math.ceil(w / scale)),
+    rh = Math.max(1, Math.ceil(h / scale));
+  filterSurface ||= document.createElement('canvas');
+  const s = filterSurface;
+  if (s.width !== rw) s.width = rw;
+  if (s.height !== rh) s.height = rh;
+  const p = s.getContext('2d', { alpha: false, willReadFrequently: true });
+  p.imageSmoothingEnabled = true;
+  p.imageSmoothingQuality = 'high';
+  p.drawImage(ctx.canvas, x, y, w, h, 0, 0, rw, rh);
+  if (m.style === 'blur') {
+    const patch = p.getImageData(0, 0, rw, rh);
+    smoothRGB(patch.data, rw, rh);
+    p.putImageData(patch, 0, 0);
+  }
+  ctx.save();
+  ctx.imageSmoothingEnabled = m.style === 'blur';
+  ctx.drawImage(s, x, y, w, h);
+  ctx.restore();
+  p.clearRect(0, 0, rw, rh);
+}
+// Paint solid masks before sampling any overlapping effect. Reapply them
+// above effects so no blur or mosaic can weaken their hard edges.
 export function cover(ctx, masks) {
+  const hard = masks.filter((m) => !cosmetic(m));
+  coverOpaque(ctx, hard);
+  if (hard.length === masks.length) return;
+  for (const m of masks) if (cosmetic(m)) paintEffect(ctx, m);
+  coverOpaque(ctx, hard);
+}
+export function coverOpaque(ctx, masks) {
   const { width: W, height: H } = ctx.canvas;
   for (const m of masks) {
     const [x, y, w, h] = pixels(m, W, H);

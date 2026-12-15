@@ -38,6 +38,7 @@
     click('close');
   }
   try {
+    click('terminalDemo');
     assert($('count').value === '2', 'demo masks loaded');
     click('add');
     assert($('count').value === '3', 'add mask');
@@ -72,7 +73,7 @@
     assert($('dots').childElementCount === 0, 'make fixed clears points');
     click('undo');
     assert($('dots').childElementCount === 2, 'undo restores motion');
-    click('example');
+    click('terminalDemo');
     click('log');
     $('rawText').value = 'tester@example.test | 192.0.2.88 | +92 300 1234567';
     $('rawText').dispatchEvent(new Event('input'));
@@ -86,9 +87,10 @@
     await save('png', 'TEXT');
     window.confirm = () => true;
     click('example');
+    click('terminalDemo');
     const raw = document.createElement('canvas');
     raw.width = 640;
-    raw.height = 360;
+    raw.height = 410;
     const p = raw.getContext('2d');
     let tick = 0;
     const timer = setInterval(() => {
@@ -101,10 +103,15 @@
     const stream = raw.captureStream(24);
     navigator.mediaDevices.getDisplayMedia = async (options) => {
       assert(options.audio === false, 'audio disabled');
+      // Simulate sharing controls changing the initial viewport before it settles.
+      setTimeout(() => {
+        raw.height = 360;
+      }, 210);
       return stream;
     };
     click('capture');
     await until(() => !$('live').hidden);
+    assert($('view').height === 360, 'ignore transient capture size before placing masks');
     click('add');
     document.querySelector('#styles [data-value=ink]').click();
     click('start');
@@ -121,6 +128,30 @@
     const rgb = $('view').getContext('2d').getImageData(320, 180, 1, 1).data;
     assert(rgb[0] < 35 && rgb[1] < 35 && rgb[2] < 35, 'cover survives decode into editor');
     await save('webm', 'CLIP');
+    // Once the preview has been presented, a changed source must still stop.
+    const check = document.createElement('canvas');
+    check.width = 480;
+    check.height = 280;
+    const pen = check.getContext('2d');
+    const resized = check.captureStream(20);
+    const repaint = setInterval(() => {
+      pen.fillStyle = '#fea700';
+      pen.fillRect(0, 0, check.width, check.height);
+    }, 50);
+    navigator.mediaDevices.getDisplayMedia = async () => resized;
+    click('capture');
+    await until(() => !$('live').hidden);
+    click('add');
+    click('start');
+    await sleep(400);
+    check.height = 330;
+    await until(() => resized.getTracks()[0].readyState === 'ended');
+    clearInterval(repaint);
+    await until(() => $('toast').textContent.includes('Capture stopped because the frame changed'));
+    assert(
+      $('view').height === 280,
+      'changed capture size ends recording before a resized frame is rendered',
+    );
     if (typeof exercisePage === 'function') await exercisePage(assert, until);
     document.title = 'PASS – Masktake tests';
     console.log('ENDTEST OK');

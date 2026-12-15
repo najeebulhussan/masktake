@@ -17,8 +17,10 @@ const js = bundle([
   'gif',
   'webm',
   'sample',
+  'coast',
   'app',
   'assist',
+  'controls',
 ]);
 const template = read('shell.html').replace('/*styles*/', () => read('studio.css'));
 const html = template.replace('/*javascript*/', () => js);

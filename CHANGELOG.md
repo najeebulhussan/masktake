@@ -1,5 +1,17 @@
 # Changes
 
+## 0.4.0
+
+- Wait for capture dimensions to settle before showing the preview. A later change still ends recording before any resized frame is drawn.
+
+- A six-second coastal drive demonstrates a moving mask on a fictional car plate. Re-track recomputes 73 positions from image pixels. Original comparison is limited to the synthetic demos.
+- Blur and Mosaic have independent strength controls. Use solid masks converts unlocked effects to Ink. OCR continues to create opaque covers.
+- Duplicate a motion path, lock a layer, set exact pixel coordinates, zoom the preview up to 400%, adjust preview speed and step through frames at the selected output rate.
+- Copy a reviewed PNG in supported browsers. The download remains available if the clipboard is unavailable.
+- Added a fourth store screenshot and a sample GIF rendered with the editor.
+
+Blur and mosaic may leave identifying information visible. Choose opaque covers and review the entire export.
+
 ## 0.3.0
 
 - Scan still images with a bundled English Tesseract model. Common emails, IPv4 addresses and long numbers become editable, padded masks. Undo the entire scan in one step.
